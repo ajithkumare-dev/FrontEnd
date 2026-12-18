@@ -1,0 +1,312 @@
+@import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css");
+
+/* ----------------------------- Base Styles ----------------------------- */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", sans-serif;
+  height: 100%;
+  overflow: hidden;
+}
+
+.LogInfull-background {
+  position: relative;
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-evenly;
+  align-items: center;
+}
+
+.bg-video {
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 100vw;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.overlay-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(
+    to right,
+    rgb(0 30 63 / 60%),
+    rgb(96 134 177 / 60%)
+  );
+  z-index: 1;
+}
+
+.left-text {
+  color: #e9f0f5 !important;
+  font-size: 2.5vw !important;
+  font-weight: bold !important;
+  font-family: "Poppins", sans-serif !important;
+  z-index: 1 !important;
+  margin: 0vh 10vw !important;
+}
+/* .left-text h1{
+  font-size: 4.5vw !important;
+  font-weight: bold !important;
+  font-family: "Poppins", sans-serif !important;
+} */
+.left-text h1 {
+  color: #ebffff;
+  font-size: 4.5vw !important;
+  font-weight: bold !important;
+  font-family: "Poppins", sans-serif !important;
+  text-shadow:
+    0 0 10px rgb(75 123 115 / 80%),
+    0 0 20px rgb(21 21 21 / 60%),
+    0 0 30px rgb(222 255 255 / 40%);
+}
+.hrm-logo {
+  width: 15vw; /* scales with screen width */
+  max-width: 250px; /* prevents logo from getting too big */
+  height: auto; /* maintains aspect ratio */
+  object-fit: contain;
+  z-index: 1 !important;
+}
+
+/* ----------------------------- Login Card ----------------------------- */
+.login-card {
+  background: white;
+  border-radius: 1vw;
+  max-width: 30vw;
+  min-width: 24vw;
+  height: auto;
+  box-shadow: 0 0.6vh 2vh rgba(0, 0, 0, 0.2);
+  z-index: 3;
+  padding-top: 6vh;
+  position: relative;
+  min-height: 40vh;
+}
+
+.login-header-bar {
+  background: #3888dd;
+  color: white;
+  padding: 0vh 2vw;
+  border-radius: 0.5vw;
+  display: flex;
+  justify-content: center;
+  position: absolute;
+  top: -2.5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20vw;
+  box-shadow: 0 0.5vh 2vh rgba(0, 0, 0, 0.1);
+  height: 6vh;
+  align-items: center;
+}
+
+.login-header-bar h3 {
+  margin-top: 1vh;
+}
+
+.loginForm {
+  padding: 4vh 2vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.input-group {
+  display: flex !important;
+  align-items: center !important;
+  border: 1px solid #ccc;
+  margin-bottom: 2vh;
+  padding: 1vh;
+  border-radius: 0.6vw;
+  width: 90% !important;
+  background-color: #eaeaeb54;
+  max-height: 10vh;
+  flex-wrap: nowrap !important;
+}
+
+.input-group i {
+  margin-right: 0.5vw;
+  color: #888;
+}
+
+.input-group input {
+  border: none;
+  outline: none;
+  width: 100%;
+  background: transparent;
+}
+
+.input-group.invalid {
+  border: 1px solid red;
+}
+
+.text-danger {
+  color: red;
+  font-size: 0.85rem;
+  align-self: flex-start;
+  margin-bottom: 0.5vh;
+}
+.text-danger1 {
+  color: red;
+  font-size: 0.875rem;
+}
+.LoginType {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  width: 90%;
+  margin: 1vh 0;
+}
+
+.login-btn {
+  width: 90%;
+  padding: 1.2vh;
+  background: #3888dd;
+  color: white;
+  border: none;
+  border-radius: 0.4vw;
+  font-weight: bold;
+  font-size: 1rem;
+  transition: background 0.3s;
+}
+
+.login-btn:hover {
+  background: #2c6bb9;
+}
+
+.signup-link,
+.forgot-password {
+  text-align: center;
+  margin-top: 1vh;
+  font-size: 0.9rem;
+}
+
+.login-footer {
+  text-align: center;
+  font-size: 0.7rem;
+  margin-top: 1vh;
+  color: #333;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  color: #888;
+}
+
+.toggle-password:hover {
+  color: #000;
+}
+
+/* ----------------------------- Tablet (768px - 1024px) ----------------------------- */
+@media (max-width: 1024px) {
+  .LogInfull-background {
+    flex-direction: column;
+    justify-content: center;
+    padding-right: 0;
+    gap: 10vh;
+    width: 100vw;
+  }
+
+  .left-text {
+    font-size: 2.5vw;
+    padding: 2vw;
+    text-align: center;
+  }
+
+  .login-card {
+    margin-bottom: 15vh;
+    min-width: 45vw;
+    min-height: 45vh;
+  }
+
+  .login-header-bar {
+    width: 35vw;
+    height: 5vh;
+  }
+
+  .loginForm {
+    padding: 1vh 2vw;
+  }
+  .input-group {
+    margin-bottom: 1vh;
+    margin-top: 1vh;
+  }
+}
+
+/* ----------------------------- Mobile (480px - 767px) ----------------------------- */
+@media (max-width: 768px) {
+  .left-text {
+    font-size: 4vw;
+    margin-top: 1vh;
+    text-align: center;
+  }
+
+  .login-card {
+    margin-bottom: 15vh;
+  }
+
+  .login-header-bar {
+    width: 35vw;
+    height: 5vh;
+  }
+
+  .text-danger {
+    font-size: 0.8rem;
+  }
+
+  .login-btn {
+    font-size: 0.95rem;
+    padding: 0.6rem;
+  }
+
+  .LoginType {
+    gap: 1vh;
+  }
+
+  .loginForm {
+    padding: 2vh 6vw;
+  }
+}
+
+/* ----------------------------- Extra Small Devices (<= 480px) ----------------------------- */
+@media (max-width: 480px) {
+  .left-text {
+    font-size: 4vw;
+  }
+
+  .login-card {
+    margin-bottom: 15vh;
+    min-width: 70vw;
+  }
+
+  .login-header-bar {
+    width: 60vw;
+    height: 5vh;
+  }
+
+  .login-btn {
+    font-size: 0.95rem;
+    padding: 0.6rem;
+  }
+
+  .text-danger {
+    font-size: 0.75rem;
+  }
+
+  .LoginType {
+    gap: 1vh;
+  }
+
+  .loginForm {
+    padding: 1vh 4vw;
+  }
+}

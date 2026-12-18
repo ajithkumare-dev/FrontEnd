@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+body {
+  margin: 0;
+}
+
+.recharts-bar-rectangle:focus {
+  outline: none !important;
+}
+
+.recharts-bar-rectangle:active {
+  outline: none !important;
+}
+
+.recharts-bar-rectangle {
+  outline: none !important;
+}
+
+svg:focus {
+  outline: none !important;
+}
+
+*:focus {
+  outline: none !important;
+}
