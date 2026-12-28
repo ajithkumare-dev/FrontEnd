@@ -275,7 +275,7 @@ const Tasks: React.FC = () => {
     try {
       setProjects(await fetchProjectList({ inst_id: instId, div_id: DEFAULT_DIV_ID }));
     } catch (error) {
-      console.error("Failed to fetch projects", error);
+      console.error("Failed to fetch domains:", error);
       setProjects([]);
     }
   };
@@ -517,8 +517,8 @@ const Tasks: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.PROJECT_ID) return toast.error("Project is required");
-    if (formData.MODULE_ID <= 0) return toast.error("Module is required");
+    if (!formData.PROJECT_ID) return toast.error("Domain is required");
+    if (formData.MODULE_ID <= 0) return toast.error("Job is required");
     if (formData.TASK_ID <= 0) return toast.error("Task ID is required");
     if (!formData.TASK_TITLE.trim()) return toast.error("Task title is required");
     if (!formData.APPROVER_BY.trim()) return toast.error("Approver is required");
@@ -585,14 +585,14 @@ const Tasks: React.FC = () => {
   const taskCols: ColumnDef<TaskResponse>[] = [
      { label: "Task ID", key: "TASK_ID", sortable: true, priority: 1 },
      {
-      label: "Project",
+      label: "Domain",
       key: "PROJECT_ID",
       sortable: true,
       priority: 4,
       render: (t) => <span className="font-semibold text-slate-800">{getProjectName(t.PROJECT_ID)}</span>,
     },
     {
-      label: "Module",
+      label: "Job",
       key: "MODULE_ID",
       sortable: true,
       priority: 7,
@@ -701,8 +701,8 @@ const Tasks: React.FC = () => {
                 <option key={i.inst_id} value={i.inst_id}>{i.comp_name_display}</option>
               ))}
             </FilterSelect>
-            <FilterSelect label="Project" value={filterProjectId} onChange={(v) => setFilterProjectId(Number(v))}>
-              <option value={0}>All Projects</option>
+            <FilterSelect label="Domain" value={filterProjectId} onChange={(v) => setFilterProjectId(Number(v))}>
+              <option value={0}>All Domains</option>
               {projects.map((p) => (
                 <option key={p.project_id} value={p.project_id}>{p.project_name}</option>
               ))}
@@ -796,9 +796,9 @@ const Tasks: React.FC = () => {
             </label>
 
             <label className={cls.field}>
-              <span className={cls.label}>Project *</span>
+              <span className={cls.label}>Domain *</span>
               <select name="PROJECT_ID" value={formData.PROJECT_ID} onChange={handleChange} className={cls.input} disabled={!!editingTask} required>
-                <option value={0}>Select Project</option>
+                <option value={0}>Select Domain</option>
                 {projects.map((p) => (
                   <option key={p.project_id} value={p.project_id}>{p.project_name}</option>
                 ))}
@@ -807,9 +807,9 @@ const Tasks: React.FC = () => {
 
             <div className={cls.grid2}>
               <label className={cls.field}>
-                <span className={cls.label}>Module *</span>
+                <span className={cls.label}>Job *</span>
                 <select name="MODULE_ID" value={formData.MODULE_ID} onChange={handleChange} className={cls.input} disabled={!!editingTask || !formData.PROJECT_ID} required>
-                  <option value={0}>{formData.PROJECT_ID ? "Select Module" : "Select a project first"}</option>
+                  <option value={0}>{formData.PROJECT_ID ? "Select Job" : "Select a domain first"}</option>
                   {modalModules.map((m) => (
                     <option key={m.MODULE_ID} value={m.MODULE_ID}>{m.MODULE_NAME}</option>
                   ))}

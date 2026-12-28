@@ -261,8 +261,8 @@ const Prjmodule: React.FC = () => {
       setProjects(data);
       setSelectedProjectId(data.length > 0 ? data[0].project_id : 0);
     } catch (error) {
-      console.error("Failed to fetch projects", error);
-      toast.error("Failed to load projects.");
+      console.error("Failed to fetch domains", error);
+      toast.error("Failed to load domains.");
     }
   };
 
@@ -287,8 +287,8 @@ const Prjmodule: React.FC = () => {
       });
       setRows(data);
     } catch (error) {
-      console.error("Failed to fetch project modules", error);
-      toast.error("Failed to load project modules.");
+      console.error("Failed to fetch domain jobs", error);
+      toast.error("Failed to load domain jobs.");
     } finally {
       setLoading(false);
     }
@@ -392,8 +392,8 @@ const Prjmodule: React.FC = () => {
   // all filtered + sorted rows, not only the current page
   const exportData = sortedRows.map((r) => ({
     Project: projectName(r.PROJECT_ID),
-    "Module ID": r.MODULE_ID,
-    "Module Name": r.MODULE_NAME,
+    "Job ID": r.MODULE_ID,
+    "Job Name": r.MODULE_NAME,
     "Short Name": r.MODULE_SNAME || "-",
     Status: statusText(r.MODULE_STATUS),
     "Entry Date": fmtDate(r.ENTRY_DATE),
@@ -407,9 +407,9 @@ const Prjmodule: React.FC = () => {
       if (type === "copy") {
         await exportCopy(exportData);
         toast.success("Copied to clipboard");
-      } else if (type === "excel") exportExcel(exportData, "project-modules.xlsx");
-      else if (type === "csv") exportCSV(exportData, "project-modules.csv");
-      else exportPDF(exportData, "project-modules.pdf", "Project Modules");
+      } else if (type === "excel") exportExcel(exportData, "domain-jobs.xlsx");
+      else if (type === "csv") exportCSV(exportData, "domain-jobs.csv");
+      else exportPDF(exportData, "domain-jobs.pdf", "Domain Jobs");
     } catch (error) {
       console.error("Export failed:", error);
       toast.error("Export failed");
@@ -430,7 +430,7 @@ const Prjmodule: React.FC = () => {
 
   const handleOpenAdd = () => {
     if (selectedProjectId === 0) {
-      toast.error("Please select a project first");
+      toast.error("Please select a domain first");
       return;
     }
     resetForm();
@@ -473,19 +473,19 @@ const Prjmodule: React.FC = () => {
     const moduleSname = formData.MODULE_SNAME.trim();
 
     if (formData.PROJECT_ID <= 0) {
-      toast.error("Please select a project from the toolbar above the table");
+      toast.error("Please select a domain from the toolbar above the table");
       return;
     }
     if (editingRow && (formData.MODULE_ID <= 0 || formData.MODULE_ID > 99999)) {
-      toast.error("Invalid Module ID");
+      toast.error("Invalid Job ID");
       return;
     }
     if (!moduleName) {
-      toast.error("Module Name is required");
+      toast.error("Job Name is required");
       return;
     }
     if (!moduleSname) {
-      toast.error("Module Short Name is required");
+      toast.error("Job Short Name is required");
       return;
     }
 
@@ -502,7 +502,7 @@ const Prjmodule: React.FC = () => {
           LIVE_TAG: formData.LIVE_TAG,
           UPDATED_USER_ID: CURRENT_USER_ID,
         });
-        toast.success("Project module updated successfully");
+        toast.success("Domain job updated successfully");
       } else {
         await insertPrjmodule({
           INST_ID: selectedinstId,
@@ -513,7 +513,7 @@ const Prjmodule: React.FC = () => {
           LIVE_TAG: formData.LIVE_TAG,
           USER_ID: CURRENT_USER_ID,
         } as any);
-        toast.success("Project module added successfully");
+        toast.success("Domain job added successfully");
       }
 
       handleCloseModal();
@@ -546,10 +546,10 @@ const Prjmodule: React.FC = () => {
         MODULE_ID: row.MODULE_ID,
         UPDATED_USER_ID: CURRENT_USER_ID,
       });
-      toast.success("Project module deactivated successfully");
+      toast.success("Domain job deactivated successfully");
       fetchRows(row.PROJECT_ID);
     } catch (error: any) {
-      toast.error(error.message || "Failed to deactivate project module.");
+      toast.error(error.message || "Failed to deactivate domain job.");
     } finally {
       setSaving(false);
     }
@@ -569,16 +569,16 @@ const Prjmodule: React.FC = () => {
   };
 
   const moduleCols: ColumnDef<PrjmoduleResponse>[] = [
-    { label: "Module ID", key: "MODULE_ID", sortable: true, priority: 1 },
+    { label: "Jobs ID", key: "MODULE_ID", sortable: true, priority: 1 },
     {
-      label: "Project",
+      label: "Domain Name",
       key: "PROJECT_ID",
       sortable: true,
       priority: 2,
       render: (r) => <span className="font-semibold text-slate-800">{projectName(r.PROJECT_ID)}</span>,
     },
     {
-      label: "Module Name",
+      label: "Jobs Name",
       key: "MODULE_NAME",
       sortable: true,
       priority: 3,
@@ -663,7 +663,7 @@ const Prjmodule: React.FC = () => {
               {selectedProjectId !== 0 && (
                 <button type="button" onClick={handleOpenAdd} className={cls.btnPrimary}>
                   <Plus size={14} className="mr-[5px]" />
-                  Add Project Module
+                  Add Job
                 </button>
               )}
             </div>
@@ -695,7 +695,7 @@ const Prjmodule: React.FC = () => {
 
             <div className="flex items-center gap-2 w-full sm:w-auto h-[38px] rounded-md border border-gray-300 bg-white px-2.5 sm:pl-3 sm:pr-2">
               <span className="text-sm text-slate-700 font-semibold whitespace-nowrap shrink-0">
-                Project
+                Domain
               </span>
               <span className="text-gray-300 hidden sm:inline">|</span>
               <div className="relative flex items-center flex-1 min-w-0">
@@ -706,7 +706,7 @@ const Prjmodule: React.FC = () => {
                   }
                   className="appearance-none bg-transparent border-none text-sm text-slate-700 font-medium pr-6 py-0 focus:outline-none focus:ring-0 cursor-pointer w-full truncate"
                 >
-                  <option value="0">Select Project</option>
+                  <option value="0">Select Domain</option>
                   {projects.map((p) => (
                     <option key={p.project_id} value={p.project_id}>
                       {p.project_name}
@@ -769,7 +769,7 @@ const Prjmodule: React.FC = () => {
           <div className={cls.table}>
             {noProject ? (
               <div className="p-5 text-center text-sm opacity-70">
-                Select a project to view its modules.
+                Select a domain to view its jobs.
               </div>
             ) : loading ? (
               <div className="p-5 text-center text-sm opacity-70">Loading…</div>
@@ -811,7 +811,7 @@ const Prjmodule: React.FC = () => {
       {/* ── Add / edit module modal ── */}
       {isModalOpen && (
         <Modal
-          title={editingRow ? "Edit Project Module" : "Add Project Module"}
+          title={editingRow ? "Edit Job" : "Add Job"}
           dismissOnBackdrop={false}
           onClose={handleCloseModal}
         >
@@ -832,7 +832,7 @@ const Prjmodule: React.FC = () => {
 
             <div className={cls.field}>
               <label htmlFor="pm-project" className={cls.label}>
-                Project
+                Domain Name
               </label>
               <select
                 id="pm-project"
@@ -842,7 +842,7 @@ const Prjmodule: React.FC = () => {
                 className={cls.input}
                 disabled
               >
-                <option value={0}>Select Project</option>
+                <option value={0}>Select Domain</option>
                 {projects.map((p) => (
                   <option key={p.project_id} value={p.project_id}>
                     {p.project_name}
@@ -854,7 +854,7 @@ const Prjmodule: React.FC = () => {
             <div className={cls.grid2}>
               <div className={cls.field}>
                 <label htmlFor="pm-name" className={cls.label}>
-                  Module Name *
+                  Job Name *
                 </label>
                 <input
                   id="pm-name"
@@ -870,7 +870,7 @@ const Prjmodule: React.FC = () => {
 
               <div className={cls.field}>
                 <label htmlFor="pm-sname" className={cls.label}>
-                  Module Short Name *
+                  Job Short Name *
                 </label>
                 <input
                   id="pm-sname"

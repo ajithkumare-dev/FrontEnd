@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { ChevronDown, History, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, History, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { useLocation } from "react-router-dom";
 import Loader from "../../components/Loader/Loader";
+import CommonDataTable, { type ColumnDef } from "../../components/Table/CommonDataTable";
+import { exportCopy, exportCSV, exportExcel, exportPDF } from "../../utils/exportUtils";
 import { fetchProjectList, type ProjectItem } from "../../api/ProjectApiService";
 import { fetchInstitutionList, type InstitutionData, } from "../../api/loginApiServices";
 import { getPrjmodule } from "../../api/ModuleApiService";
@@ -15,6 +17,25 @@ import { getTaskList, type TaskResponse } from "../../api/TaskApiServices";
 import TaskModal from "../../components/TaskAssignment/TaskModel";
 
 const DEFAULT_DIV_ID = 1;
+
+// ─── Extra look & feel (same as Project page) ───────────────────────────────────
+
+const ui = {
+  // not clipped by overflow so the Export dropdown can overlap the table
+  panel: "bg-white rounded-[14px] shadow-[0_10px_25px_rgba(0,0,0,0.08)] mt-2.5",
+  btnOutline:
+    "inline-flex items-center justify-center h-[34px] px-3.5 rounded-md text-sm font-medium whitespace-nowrap " +
+    "bg-white text-slate-700 border border-gray-300 hover:bg-gray-50 transition-all duration-200 " +
+    "focus:outline-none focus-visible:ring-2 focus-visible:ring-[#24a7f8] disabled:opacity-50 disabled:cursor-not-allowed",
+  menu: "absolute right-0 top-full z-20 mt-1 w-32 overflow-hidden rounded-md border border-gray-200 bg-white py-1 shadow-lg",
+  menuItem: "block w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-gray-100",
+  control:
+    "h-[34px] rounded-md border border-gray-300 bg-white px-2.5 text-sm text-slate-700 focus:outline-none focus:border-[#24a7f8] focus:ring-1 focus:ring-[#24a7f8]",
+  // styles the <table> rendered inside CommonDataTable
+  table:
+    "pb-1 [&_table]:border-collapse [&_table]:text-sm [&_th]:bg-[#e3f0ff] [&_th]:px-2.5 [&_th]:py-2.5 [&_th]:font-semibold [&_th]:text-slate-700 " +
+    "[&_td]:px-2.5 [&_td]:py-2 [&_td]:align-middle [&_th]:border [&_td]:border [&_th]:border-[#e3e6ea] [&_td]:border-[#e3e6ea] [&_tbody_tr:hover]:bg-[#fafbfc]",
+};
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
@@ -87,6 +108,34 @@ const fetchModules = async (
   }
 };
 
+const avgProgress = (a: AssignmentSummary) =>
+  a.employees.length
+    ? a.employees.reduce((s, e) => s + (Number(e.COMPLETION_PERCENT) || 0), 0) / a.employees.length
+    : 0;
+
+const FilterSelect: React.FC<{
+  label: string;
+  value: number | string;
+  onChange: (value: string) => void;
+  children: React.ReactNode;
+}> = ({ label, value, onChange, children }) => (
+  <div className="flex items-center gap-2 w-full sm:w-auto h-[38px] rounded-md border border-gray-300 bg-white px-2.5 sm:pl-3 sm:pr-2">
+    <span className="text-sm text-slate-700 font-semibold whitespace-nowrap shrink-0">{label}</span>
+    <span className="text-gray-300 hidden sm:inline">|</span>
+    <div className="relative flex items-center flex-1 min-w-0">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="appearance-none bg-transparent border-none text-sm text-slate-700 font-medium pr-6 py-0 focus:outline-none focus:ring-0 cursor-pointer w-full truncate"
+      >
+        {children}
+      </select>
+      <ChevronDown size={14} className="absolute right-0 text-gray-400 pointer-events-none" />
+    </div>
+  </div>
+);
+
 // ─── Page ───────────────────────────────────────────────────────────────────────
 
 const TaskAssignment: React.FC = () => {
@@ -99,13 +148,25 @@ const TaskAssignment: React.FC = () => {
 
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [filterProjectId, setFilterProjectId] = useState<number | null>(null);
-  const [search, setSearch] = useState("");
 
   const [listRows, setListRows] = useState<TaskAssignmentListResponse[]>([]);
   const [moduleNames, setModuleNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<boolean>(false);
-  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // table
+  const [tableSearch, setTableSearch] = useState("");
+  const [entriesPerPage, setEntriesPerPage] = useState(25);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [sortConfig, setSortConfig] = useState<{
+    key: string | null;
+    direction: "asc" | "desc";
+  }>({ key: null, direction: "asc" });
+  const [expandedRows, setExpandedRows] = useState(new Set<number>());
+
+  // export
+  const [showExport, setShowExport] = useState(false);
+  const exportRef = useRef<HTMLDivElement>(null);
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
@@ -162,12 +223,12 @@ const TaskAssignment: React.FC = () => {
     }
   };
 
-  const handleInstitutionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const instId = e.target.value === "" ? 0 : Number(e.target.value);
-    setSelectedinstId(instId);
-    setFilterProjectId(null);
-    sessionStorage.setItem("inst_id", String(instId));
-  };
+ const handleInstitutionChange = (value: string) => {
+  const instId = Number(value);
+  setSelectedinstId(instId);
+  setFilterProjectId(null);
+  sessionStorage.setItem("inst_id", String(instId));
+};
 
   // ---------- projects ----------
 
@@ -179,7 +240,7 @@ const TaskAssignment: React.FC = () => {
       });
       setProjects(data);
     } catch (error) {
-      console.error("Failed to fetch projects", error);
+      console.error("Failed to fetch Domain", error);
       setProjects([]);
     }
   };
@@ -245,7 +306,6 @@ const TaskAssignment: React.FC = () => {
       setListRows([]);
     } finally {
       setLoading(false);
-      setLoaded(true);
     }
   };
 
@@ -295,8 +355,10 @@ const TaskAssignment: React.FC = () => {
   const moduleLabel = (pid: number, mid: number) =>
     moduleNames[`${pid}-${mid}`] ?? String(mid);
 
-  const shown = useMemo(() => {
-    const s = search.trim().toLowerCase();
+  // ---------- Search / Sort / Pagination ----------
+
+  const filteredAssignments = useMemo(() => {
+    const s = tableSearch.trim().toLowerCase();
     if (!s) return assignments;
     return assignments.filter((a) =>
       [
@@ -313,9 +375,112 @@ const TaskAssignment: React.FC = () => {
         .includes(s),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignments, search, projects, moduleNames, staffList]);
+  }, [assignments, tableSearch, projects, moduleNames, staffList]);
 
-  const hasSearch = !!search.trim();
+  const sortedAssignments = useMemo(() => {
+    const key = sortConfig.key;
+    if (!key) return filteredAssignments;
+
+    const direction = sortConfig.direction === "asc" ? 1 : -1;
+    const value = (a: AssignmentSummary): string | number => {
+      switch (key) {
+        case "PROJECT_ID":
+          return projectLabel(a.PROJECT_ID);
+        case "MODULE_ID":
+          return moduleLabel(a.PROJECT_ID, a.MODULE_ID);
+        case "TASK_ID":
+          return a.TASK_ID;
+        case "ASSIGNED_DATE":
+          return toDateInput(a.ASSIGNED_DATE);
+        case "progress":
+          return avgProgress(a);
+        default:
+          return String((a as any)[key] ?? "");
+      }
+    };
+
+    return [...filteredAssignments].sort((a, b) => {
+      const va = value(a);
+      const vb = value(b);
+      if (typeof va === "number" && typeof vb === "number") return (va - vb) * direction;
+      return String(va).localeCompare(String(vb), undefined, { numeric: true }) * direction;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredAssignments, sortConfig, projects, moduleNames]);
+
+  const totalEntries = sortedAssignments.length;
+  const totalPages = Math.ceil(totalEntries / entriesPerPage) || 1;
+  const page = Math.min(currentPage, totalPages); // stays valid after a delete
+  const startIndex = (page - 1) * entriesPerPage;
+  const endIndex = startIndex + entriesPerPage;
+  const paginatedAssignments = sortedAssignments.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [tableSearch, entriesPerPage, selectedinstId, filterProjectId]);
+
+  // expanded rows are tracked by index, so close them when the rows change
+  useEffect(() => {
+    setExpandedRows(new Set());
+  }, [listRows, tableSearch, entriesPerPage, currentPage, sortConfig]);
+
+  const handleSort = (key: string) => {
+    setSortConfig((prev) => ({
+      key,
+      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+    }));
+  };
+
+  const toggleRow = (index: number) => {
+    setExpandedRows((prev) => {
+      const next = new Set(prev);
+      next.has(index) ? next.delete(index) : next.add(index);
+      return next;
+    });
+  };
+
+  // ---------- Export ----------
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (exportRef.current && !exportRef.current.contains(event.target as Node)) {
+        setShowExport(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // all filtered + sorted rows, not only the current page
+  const exportData = sortedAssignments.map((a) => ({
+    "Task ID": a.TASK_ID,
+    Project: projectLabel(a.PROJECT_ID),
+    Module: moduleLabel(a.PROJECT_ID, a.MODULE_ID),
+    Task: a.TASK_TITLE || "-",
+    "Assigned By": a.TASK_ASSIGNED_BY || "-",
+    "Assigned Date": fmt(a.ASSIGNED_DATE),
+    Employees: a.employees
+      .map((e) => `${empLabel(e.EMP_ID)} - ${statusLabel(e.TASK_STATUS)}`)
+      .join(", "),
+    "Progress %": Math.round(avgProgress(a)),
+  }));
+
+  const runExport = async (type: "copy" | "excel" | "csv" | "pdf") => {
+    setShowExport(false);
+    if (exportData.length === 0) return toast.warning("No data to export");
+
+    try {
+      if (type === "copy") {
+        await exportCopy(exportData);
+        toast.success("Copied to clipboard");
+      } else if (type === "excel") exportExcel(exportData, "task-assignments.xlsx");
+      else if (type === "csv") exportCSV(exportData, "task-assignments.csv");
+      else exportPDF(exportData, "task-assignments.pdf", "Task Assignments");
+    } catch (error) {
+      console.error("Export failed:", error);
+      toast.error("Export failed");
+    }
+  };
 
   // ---------- modal dropdowns ----------
 
@@ -375,8 +540,8 @@ const TaskAssignment: React.FC = () => {
 
   const errors = useMemo(() => {
     const e: Record<string, string> = {};
-    if (formProjectId === null) e.project = "Select a project";
-    if (formModuleId === null) e.module = "Select a module";
+    if (formProjectId === null) e.project = "Select a domain";
+    if (formModuleId === null) e.module = "Select a job";
     //if (!taskTitle.trim()) e.task = "Task is required";
     if (editingTaskId === null && formTaskId === null) e.task = "Select a task";
     if (!assignedDate) e.date = "Assigned date is required";
@@ -577,328 +742,249 @@ const TaskAssignment: React.FC = () => {
   const handleOpenView = (a: AssignmentSummary, empId?: string) =>
     setHistoryView({ a, empId: empId ?? a.employees[0]?.EMP_ID ?? "" });
 
-  const avgProgress = (a: AssignmentSummary) =>
-    a.employees.length
-      ? a.employees.reduce((s, e) => s + (Number(e.COMPLETION_PERCENT) || 0), 0) / a.employees.length
-      : 0;
+  // ---------- Table columns ----------
+
+  const assignmentCols: ColumnDef<AssignmentSummary>[] = [
+     { label: "S.No", key: "serial", sortable: false, priority: 9 },
+     {
+      label: "Domain Name",
+      key: "PROJECT_ID",
+      sortable: true,
+      priority: 3,
+      render: (a) => projectLabel(a.PROJECT_ID),
+    },
+    {
+      label: "Jobs Name",
+      key: "MODULE_ID",
+      sortable: true,
+      priority: 5,
+      render: (a) => moduleLabel(a.PROJECT_ID, a.MODULE_ID),
+    },
+    { label: "Task ID", key: "TASK_ID", sortable: true, priority: 8 },
+    {
+      label: "Task",
+      key: "TASK_TITLE",
+      sortable: true,
+      priority: 1,
+      align: "left",
+      render: (a) => (
+        <span className="inline-block min-w-[160px] max-w-[280px] break-words">
+          {a.TASK_TITLE || "-"}
+        </span>
+      ),
+    },
+    {
+      label: "Assigned By",
+      key: "TASK_ASSIGNED_BY",
+      sortable: true,
+      priority: 7,
+      render: (a) => a.TASK_ASSIGNED_BY || "-",
+    },
+    {
+      label: "Employees",
+      key: "employees",
+      sortable: false,
+      priority: 2,
+      render: (a) => (
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {a.employees.map((emp) => (
+            <button
+              key={emp.EMP_ID}
+              type="button"
+              className={`${statusClass(emp.TASK_STATUS)} transition hover:-translate-y-0.5`}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenView(a, emp.EMP_ID);
+              }}
+              title={`${empLabel(emp.EMP_ID)} · View work history`}
+            >
+              {empLabel(emp.EMP_ID)} · {statusLabel(emp.TASK_STATUS)}
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      label: "Assigned Date",
+      key: "ASSIGNED_DATE",
+      sortable: true,
+      priority: 6,
+      render: (a) => <span className="whitespace-nowrap">{fmt(a.ASSIGNED_DATE)}</span>,
+    },
+    {
+      label: "Progress",
+      key: "progress",
+      sortable: true,
+      priority: 4,
+      render: (a) => <Progress value={avgProgress(a)} />,
+    },  
+    {
+      label: "Action",
+      key: "action",
+      sortable: false,
+      priority: 10,
+      align: "center",
+      render: (a) => (
+        <div className="flex justify-center gap-1">
+          <button
+            type="button"
+            className={`${cls.btnPrimary} ${cls.btnSm}`}
+            title="Edit"
+            aria-label="Edit"
+            onClick={() => handleOpenEdit(a)}
+          >
+            <Pencil size={14} className="xl:mr-[5px]" />
+            <span className="hidden xl:inline">Edit</span>
+          </button>
+          <button
+            type="button"
+            className={`${cls.btnDanger} ${cls.btnSm}`}
+            title="Delete"
+            aria-label="Delete"
+            onClick={() => askDelete(a)}
+          >
+            <Trash2 size={14} className="xl:mr-[5px]" />
+            <span className="hidden xl:inline">Delete</span>
+          </button>
+          <button
+            type="button"
+            className={`${cls.btnSecondary} ${cls.btnSm}`}
+            title="View"
+            aria-label="View"
+            onClick={() => handleOpenView(a)}
+          >
+            <History size={14} className="xl:mr-[5px]" />
+            <span className="hidden xl:inline">View</span>
+          </button>
+        </div>
+      ),
+    },
+  ];
 
   // ---------- render ----------
 
   return (
     <>
       {saving && <Loader />}
-      <div className="p-3 sm:p-4 lg:p-6 w-full mx-auto font-sans">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:flex-wrap lg:justify-between lg:items-center gap-3 mb-4">
-          <h1 className="text-lg font-semibold text-slate-800">Task Assignment</h1>
+      <div className="px-3 sm:px-5 pb-5">
+        <div className={ui.panel}>
+          <div className={cls.panelHead}>
+            <div className={cls.panelTitle}>Assignments</div>
+            <div className="flex items-center gap-2.5">
+              <div className="relative" ref={exportRef}>
+                <button
+                  type="button"
+                  className={`${ui.btnOutline} min-w-[120px] hover:-translate-y-0.5`}
+                  onClick={() => setShowExport((v) => !v)}
+                >
+                  Export
+                </button>
+                {showExport && (
+                  <div className={ui.menu}>
+                    <button type="button" className={ui.menuItem} onClick={() => runExport("copy")}>Copy</button>
+                    <button type="button" className={ui.menuItem} onClick={() => runExport("excel")}>Excel</button>
+                    <button type="button" className={ui.menuItem} onClick={() => runExport("csv")}>CSV</button>
+                    <button type="button" className={ui.menuItem} onClick={() => runExport("pdf")}>PDF</button>
+                  </div>
+                )}
+              </div>
+              <button type="button" className={cls.btnPrimary} onClick={handleOpenAdd} disabled={!selectedinstId}>
+                <Plus size={14} className="mr-[5px]" />
+                Add Assignment
+              </button>
+            </div>
+          </div>
 
-          {/* Institution */}
-          <div className="flex items-center gap-2 h-[41px] rounded-lg border border-gray-200 bg-white pl-3 sm:pl-4 pr-2 sm:pr-3 shadow-sm w-full lg:w-auto">
-            <span className="text-sm text-gray-800 font-medium whitespace-nowrap">
-              Institution
-            </span>
-            <span className="text-gray-200 hidden sm:inline">|</span>
-            <div className="relative flex items-center flex-1 min-w-0">
+          {/* ── Filters: Institution / Domain ── */}
+          <div className="px-3 sm:px-4 pt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
+            <FilterSelect label="Institution" value={selectedinstId} onChange={handleInstitutionChange}>
+              <option value={0}>Select Institution</option>
+              {insts.map((i) => (
+                <option key={i.inst_id} value={i.inst_id}>{i.comp_name_display}</option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Domain"
+              value={filterProjectId ?? ""}
+              onChange={(v) => setFilterProjectId(v === "" ? null : Number(v))}
+            >
+              <option value="">All Domains</option>
+              {projects.map((p) => (
+                <option key={p.project_id} value={p.project_id}>{p.project_name}</option>
+              ))}
+            </FilterSelect>
+          </div>
+
+          {/* ── Entries / Search ── */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3 sm:px-4 py-3">
+            <div className="flex items-center gap-2 text-sm text-slate-700">
+              <span>Show</span>
               <select
-                value={selectedinstId}
-                onChange={handleInstitutionChange}
-                className="appearance-none bg-transparent border-none text-sm text-gray-800 font-medium pr-6 py-0 focus:outline-none focus:ring-0 cursor-pointer w-full truncate"
+                className={`${ui.control} w-[72px]`}
+                value={entriesPerPage}
+                onChange={(e) => setEntriesPerPage(Number(e.target.value))}
               >
-                <option value="0">Select Institution</option>
-                {insts.map((p) => (
-                  <option key={p.inst_id} value={p.inst_id}>
-                    {p.comp_name_display}
-                  </option>
-                ))}
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
               </select>
-              <ChevronDown
-                size={14}
-                className="absolute right-0 text-gray-400 pointer-events-none"
+              <span>entries</span>
+            </div>
+
+            <div className="relative w-full sm:w-[260px]">
+              <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                id="as-search"
+                className={`${ui.control} w-full !pl-8`}
+                type="text"
+                placeholder="Search Assignments"
+                aria-label="Search assignments"
+                value={tableSearch}
+                onChange={(e) => setTableSearch(e.target.value)}
               />
             </div>
           </div>
-        </div>
 
-        {/* Assignments */}
-        <div className={cls.panel}>
-          <div className={cls.panelHead}>
-            <div className={cls.panelTitle}>Assignments</div>
-            <button
-              className={`${cls.btnPrimary} w-full sm:w-auto`}
-              onClick={handleOpenAdd}
-            >
-              <Plus size={14} className="mr-[5px]" />
-              Add Assignment
-            </button>
+          <div className="px-3 sm:px-4 pb-2 hidden sm:block text-xs text-gray-500">
+            Select an employee badge or View to see that employee's work history for the task.
           </div>
 
-          <div className="p-3 sm:p-4">
-            {/* toolbar */}
-            <div className="mb-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <label htmlFor="as-project" className={`${cls.label} shrink-0`}>
-                  Project
-                </label>
-                <select
-                  id="as-project"
-                  className={`${cls.filterSelect} w-full sm:w-auto`}
-                  value={filterProjectId ?? ""}
-                  onChange={(e) =>
-                    setFilterProjectId(e.target.value === "" ? null : Number(e.target.value))
-                  }
-                >
-                  <option value="">All Projects</option>
-                  {projects.map((p) => (
-                    <option key={p.project_id} value={p.project_id}>
-                      {p.project_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          {/* ── Table ── */}
+          <div className={ui.table}>
+            {loading ? (
+              <div className="p-5 text-center text-sm opacity-70">Loading…</div>
+            ) : (
+              <CommonDataTable<AssignmentSummary>
+                autoFit
+                columns={assignmentCols}
+                data={paginatedAssignments}
+                sortConfig={sortConfig}
+                onSort={handleSort}
+                startIndex={startIndex}
+                expandedRows={expandedRows}
+                onToggleRow={toggleRow}
+              />
+            )}
+          </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <label htmlFor="as-search" className={`${cls.label} shrink-0`}>
-                  Search
-                </label>
-                <input
-                  id="as-search"
-                  className={`${cls.input} !w-full sm:!w-[220px]`}
-                  type="search"
-                  placeholder="Search assignments"
-                  aria-label="Search assignments"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-
-              <span className="text-sm text-gray-600 whitespace-nowrap sm:ml-auto">
-                Total: <b className="text-slate-800">{shown.length}</b> task
-                {shown.length === 1 ? "" : "s"}
+          {/* ── Pagination ── */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e3e6ea] px-3 sm:px-4 py-3 text-sm text-slate-700">
+            <span>
+              Showing {totalEntries === 0 ? 0 : startIndex + 1} to{" "}
+              {Math.min(endIndex, totalEntries)} of {totalEntries}
+            </span>
+            <div className="flex items-center gap-3">
+              <button type="button" className={`${ui.btnOutline} !min-w-0`} disabled={page === 1} onClick={() => setCurrentPage(page - 1)}>
+                Prev
+              </button>
+              <span>
+                Page {page} / {totalPages}
               </span>
+              <button type="button" className={`${ui.btnOutline} !min-w-0`} disabled={page >= totalPages} onClick={() => setCurrentPage(page + 1)}>
+                Next
+              </button>
             </div>
-
-            <div className="mb-2 hidden sm:block text-xs text-gray-500">
-              Select an employee badge or View to see that employee's work history for the task.
-            </div>
-
-            {/* Desktop table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr>
-                    {[
-                      "S.No", "Project", "Module", "Task", "Assigned By",
-                      "Assigned", "Employees", "Progress", "Action",
-                    ].map((h, i) => (
-                      <th key={i} className={cls.th}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading && (
-                    <tr>
-                      <td colSpan={10} className={`${cls.td} opacity-70`}>
-                        Loading...
-                      </td>
-                    </tr>
-                  )}
-                  {!loading && loaded && shown.length === 0 && (
-                    <tr>
-                      <td colSpan={10} className={cls.td}>
-                        {hasSearch ? (
-                          <div className="flex flex-col items-center gap-2 py-2">
-                            <span className="opacity-70">No assignments match your search.</span>
-                            <button
-                              className={`${cls.btnDetails} ${cls.btnSm}`}
-                              onClick={() => setSearch("")}
-                            >
-                              Clear search
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="opacity-70">
-                            No task assignments found. Use Add Assignment to create one.
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                  {!loading &&
-                    shown.map((a, i) => (
-                      <tr key={a.key} className="hover:bg-[#fafbfc]">
-                        <td className={cls.td}>{i + 1}</td>
-                        <td className={cls.td}>{projectLabel(a.PROJECT_ID)}</td>
-                        <td className={cls.td}>{moduleLabel(a.PROJECT_ID, a.MODULE_ID)}</td>
-                        <td className={`${cls.td} min-w-[180px] max-w-[280px] break-words`}>
-                          {a.TASK_TITLE || "-"}
-                        </td>
-                        <td className={cls.td}>{a.TASK_ASSIGNED_BY}</td>
-                        <td className={`${cls.td} whitespace-nowrap`}>{fmt(a.ASSIGNED_DATE)}</td>
-                        <td className={cls.td}>
-                          <div className="flex flex-wrap justify-center gap-1.5">
-                            {a.employees.map((emp) => (
-                              <button
-                                key={emp.EMP_ID}
-                                type="button"
-                                className={`${statusClass(emp.TASK_STATUS)} transition hover:-translate-y-0.5`}
-                                onClick={() => handleOpenView(a, emp.EMP_ID)}
-                                title={`${empLabel(emp.EMP_ID)} · View work history`}
-                              >
-                                {empLabel(emp.EMP_ID)} · {statusLabel(emp.TASK_STATUS)}
-                              </button>
-                            ))}
-                          </div>
-                        </td>
-                        <td className={cls.td}>
-                          <Progress value={avgProgress(a)} />
-                        </td>
-                        <td className={cls.td}>
-                          <div className="flex justify-center gap-1">
-                            <button
-                              className={`${cls.btnPrimary} ${cls.btnSm}`}
-                              title="Edit"
-                              aria-label="Edit"
-                              onClick={() => handleOpenEdit(a)}
-                            >
-                              <Pencil size={14} className="xl:mr-[5px]" />
-                              <span className="hidden xl:inline">Edit</span>
-                            </button>
-                            <button
-                              className={`${cls.btnDanger} ${cls.btnSm}`}
-                              title="Delete"
-                              aria-label="Delete"
-                              onClick={() => askDelete(a)}
-                            >
-                              <Trash2 size={14} className="xl:mr-[5px]" />
-                              <span className="hidden xl:inline">Delete</span>
-                            </button>
-                            <button
-                              className={`${cls.btnSecondary} ${cls.btnSm}`}
-                              title="View"
-                              aria-label="View"
-                              onClick={() => handleOpenView(a)}
-                            >
-                              <History size={14} className="xl:mr-[5px]" />
-                              <span className="hidden xl:inline">View</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile cards */}
-            <ul className="md:hidden flex flex-col gap-2.5">
-              {loading && (
-                <li className="rounded-xl border border-[#e3e6ea] p-5 text-center text-sm opacity-70">
-                  Loading...
-                </li>
-              )}
-              {!loading && loaded && shown.length === 0 && (
-                <li className="rounded-xl border border-[#e3e6ea] p-5 text-center text-sm">
-                  {hasSearch ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <span className="opacity-70">No assignments match your search.</span>
-                      <button
-                        className={`${cls.btnDetails} ${cls.btnSm}`}
-                        onClick={() => setSearch("")}
-                      >
-                        Clear search
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="opacity-70">
-                      No task assignments found. Use Add Assignment to create one.
-                    </span>
-                  )}
-                </li>
-              )}
-              {!loading &&
-                shown.map((a) => (
-                  <li
-                    key={a.key}
-                    className="rounded-xl border border-[#e3e6ea] bg-white p-3.5 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 truncate">
-                          {projectLabel(a.PROJECT_ID)}{" "}
-                          <span className="text-gray-300">/</span>{" "}
-                          {moduleLabel(a.PROJECT_ID, a.MODULE_ID)}
-                        </div>
-                        <h3 className="mt-0.5 text-sm font-semibold text-slate-800 break-words">
-                          {a.TASK_TITLE || "-"}
-                        </h3>
-                        <div className="mt-0.5 text-[11px] text-gray-500">
-                          Task ID {a.TASK_ID}
-                        </div>
-                      </div>
-                    </div>
-
-                    <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                      <div>
-                        <dt className="text-gray-500">Assigned By</dt>
-                        <dd className="font-medium text-slate-700 truncate">
-                          {a.TASK_ASSIGNED_BY}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-gray-500">Assigned</dt>
-                        <dd className="font-medium text-slate-700 whitespace-nowrap">
-                          {fmt(a.ASSIGNED_DATE)}
-                        </dd>
-                      </div>
-                      <div className="col-span-2">
-                        <dt className="text-gray-500 mb-1">Progress</dt>
-                        <dd>
-                          <Progress value={avgProgress(a)} />
-                        </dd>
-                      </div>
-                      <div className="col-span-2">
-                        <dt className="text-gray-500 mb-1">Employees</dt>
-                        <dd className="flex flex-wrap gap-1.5">
-                          {a.employees.map((emp) => (
-                            <button
-                              key={emp.EMP_ID}
-                              type="button"
-                              className={`${statusClass(emp.TASK_STATUS)} transition hover:-translate-y-0.5`}
-                              onClick={() => handleOpenView(a, emp.EMP_ID)}
-                            >
-                              {empLabel(emp.EMP_ID)} · {statusLabel(emp.TASK_STATUS)}
-                            </button>
-                          ))}
-                        </dd>
-                      </div>
-                    </dl>
-
-                    <div className="mt-3 grid grid-cols-3 gap-1.5 pt-2.5 border-t border-[#e3e6ea]">
-                      <button
-                        className={`${cls.btnPrimary} ${cls.btnSm} !h-[36px]`}
-                        onClick={() => handleOpenEdit(a)}
-                      >
-                        <Pencil size={14} className="mr-1" />
-                        Edit
-                      </button>
-                      <button
-                        className={`${cls.btnDanger} ${cls.btnSm} !h-[36px]`}
-                        onClick={() => askDelete(a)}
-                      >
-                        <Trash2 size={14} className="mr-1" />
-                        Delete
-                      </button>
-                      <button
-                        className={`${cls.btnSecondary} ${cls.btnSm} !h-[36px]`}
-                        onClick={() => handleOpenView(a)}
-                      >
-                        <History size={14} className="mr-1" />
-                        View
-                      </button>
-                    </div>
-                  </li>
-                ))}
-            </ul>
           </div>
         </div>
       </div>
@@ -925,7 +1011,7 @@ const TaskAssignment: React.FC = () => {
 
             <div className={cls.grid2}>
               <div className={cls.field}>
-                <label htmlFor="as-form-project" className={cls.label}>Project *</label>
+                <label htmlFor="as-form-project" className={cls.label}>Domain *</label>
                 <select
                   id="as-form-project"
                   value={formProjectId ?? ""}
@@ -938,7 +1024,7 @@ const TaskAssignment: React.FC = () => {
                   aria-invalid={!!err("project")}
                   disabled={editingTaskId !== null}
                 >
-                  <option value="">Select Project</option>
+                  <option value="">Select Domain</option>
                   {projects.map((p) => (
                     <option key={p.project_id} value={p.project_id}>
                       {p.project_name}
@@ -949,7 +1035,7 @@ const TaskAssignment: React.FC = () => {
               </div>
 
               <div className={cls.field}>
-                <label htmlFor="as-form-module" className={cls.label}>Module *</label>
+                <label htmlFor="as-form-module" className={cls.label}>Job *</label>
                 <select
                   id="as-form-module"
                   value={formModuleId ?? ""}
@@ -959,7 +1045,7 @@ const TaskAssignment: React.FC = () => {
                   disabled={editingTaskId !== null || formProjectId === null}
                 >
                   <option value="">
-                    {formProjectId === null ? "Select a project first" : "Select Module"}
+                    {formProjectId === null ? "Select a domain first" : "Select Job"}
                   </option>
                   {modalModules.map((m) => (
                     <option key={m.MODULE_ID} value={m.MODULE_ID}>
@@ -970,24 +1056,6 @@ const TaskAssignment: React.FC = () => {
                 <FieldError msg={err("module")} />
               </div>
             </div>
-
-            {/* <div className={`${cls.field} mb-3`}>
-              <label htmlFor="as-task" className={cls.label}>Task *</label>
-              <textarea
-                id="as-task"
-                value={taskTitle}
-                onChange={(e) => setTaskTitle(e.target.value)}
-                maxLength={500}
-                rows={3}
-                placeholder="Enter the task details"
-                aria-invalid={!!err("task")}
-                className={`${cls.textarea}${err("task") ? " !border-red-500" : ""}`}
-              />
-              <div className="flex items-start justify-between gap-2">
-                <FieldError msg={err("task")} />
-                <span className="ml-auto text-xs tabular-nums text-gray-400">{taskTitle.length}/500</span>
-              </div>
-            </div> */}
 
             <div className={`${cls.field} mb-3`}>
               <label htmlFor="as-task" className={cls.label}>Task *</label>
@@ -1007,7 +1075,7 @@ const TaskAssignment: React.FC = () => {
                   ) : (
                     <>
                       <option value="">
-                        {formModuleId === null ? "Select a module first" : "Select Task"}
+                        {formModuleId === null ? "Select a job first" : "Select Task"}
                       </option>
                       {modalTasks.map((t) => (
                         <option key={t.TASK_ID} value={t.TASK_ID} disabled={isAssigned(t.TASK_ID)}>

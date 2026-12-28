@@ -374,7 +374,7 @@ const Project: React.FC = () => {
   // all filtered + sorted rows, not only the current page
   const exportData = sortedProjects.map((p) => ({
     ID: p.project_id,
-    "Project Name": p.project_name,
+    "Domain Name": p.project_name,
     "Short Name": p.project_sname || "-",
     Manager: p.project_manager_id || "-",
     "Start Date": fmtDate(p.start_date),
@@ -390,9 +390,9 @@ const Project: React.FC = () => {
       if (type === "copy") {
         await exportCopy(exportData);
         toast.success("Copied to clipboard");
-      } else if (type === "excel") exportExcel(exportData, "projects.xlsx");
-      else if (type === "csv") exportCSV(exportData, "projects.csv");
-      else exportPDF(exportData, "projects.pdf", "Projects");
+      } else if (type === "excel") exportExcel(exportData, "domains.xlsx");
+      else if (type === "csv") exportCSV(exportData, "domains.csv");
+      else exportPDF(exportData, "domains.pdf", "Domains");
     } catch (error) {
       console.error("Export failed:", error);
       toast.error("Export failed");
@@ -443,9 +443,9 @@ const Project: React.FC = () => {
 
     if (!selectedinstId) return toast.error("Select an institution");
     if (!formData.project_name.trim())
-      return toast.error("Project name is required");
+      return toast.error("Domain name is required");
     if (!formData.project_sname.trim())
-      return toast.error("Project short name is required");
+      return toast.error("Domain short name is required");
 
     const payload = {
       inst_id: selectedinstId,
@@ -469,13 +469,13 @@ const Project: React.FC = () => {
       toast.success(
         res.message ||
           (editingProject
-            ? "Project updated successfully."
-            : "Project added successfully.")
+            ? "Domain updated successfully."
+            : "Domain added successfully.")
       );
       handleCloseModal();
       loadProjects();
     } else {
-      toast.error(res.message || "Failed to save project");
+      toast.error(res.message || "Failed to save domain");
     }
   };
 
@@ -483,9 +483,9 @@ const Project: React.FC = () => {
 
   const askDelete = (p: ProjectItem) => {
     setConfirm({
-      title: "Delete project?",
+      title: "Delete domain?",
       message: `This will deactivate "${p.project_name}". Existing data is preserved.`,
-      confirmLabel: "Delete project",
+      confirmLabel: "Delete domain",
       danger: true,
       onConfirm: () => handleDelete(p),
     });
@@ -502,10 +502,10 @@ const Project: React.FC = () => {
     setSaving(false);
 
     if (res.ok) {
-      toast.success(res.message || "Project deleted successfully.");
+      toast.success(res.message || "Domain deleted successfully.");
       loadProjects();
     } else {
-      toast.error(res.message || "Failed to delete project");
+      toast.error(res.message || "Failed to delete domain");
     }
   };
 
@@ -519,7 +519,7 @@ const Project: React.FC = () => {
 
   const projectCols: ColumnDef<ProjectItem>[] = [
     { label: "ID", key: "project_id", sortable: true, priority: 2 },
-    { label: "Project Name", key: "project_name", sortable: true, priority: 1, align: "left" },
+    { label: "Domain Name", key: "project_name", sortable: true, priority: 1, align: "left" },
     { label: "Short Name", key: "project_sname", sortable: true, priority: 4, render: (p) => p.project_sname || "-" },
     { label: "Manager", key: "project_manager_id", sortable: true, priority: 5, render: (p) => p.project_manager_id || "-" },
     { label: "Start Date", key: "start_date", sortable: true, priority: 6, render: (p) => fmtDate(p.start_date) },
@@ -609,7 +609,7 @@ const Project: React.FC = () => {
                 className={cls.btnPrimary}
               >
                 <Plus size={14} className="mr-[5px]" />
-                Add Project
+                Add Domain
               </button>
             </div>
           </div>
@@ -689,7 +689,7 @@ const Project: React.FC = () => {
               <input
                 className={`${cls.control} w-full`}
                 type="text"
-                placeholder="Search Projects"
+                placeholder="Search Domain Name"
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
               />
@@ -738,7 +738,7 @@ const Project: React.FC = () => {
       {/* ── Add / edit project modal ── */}
       {isModalOpen && (
         <Modal
-          title={editingProject ? "Edit Project" : "Add New Project"}
+          title={editingProject ? "Edit Domain" : "Add New Domain"}
           dismissOnBackdrop={false}
           onClose={handleCloseModal}
         >
@@ -760,7 +760,7 @@ const Project: React.FC = () => {
             <div className={cls.grid2}>
               <div className={cls.field}>
                 <label htmlFor="pj-name" className={cls.label}>
-                  Project Name *
+                  Domain Name *
                 </label>
                 <input
                   id="pj-name"
@@ -792,7 +792,7 @@ const Project: React.FC = () => {
 
             <div className={cls.field}>
               <label htmlFor="pj-manager" className={cls.label}>
-                Project Manager (Staff Id)
+                Domain Manager (Staff Id)
               </label>
               <input
                 id="pj-manager"
@@ -868,8 +868,8 @@ const Project: React.FC = () => {
                 {saving
                   ? "Saving…"
                   : editingProject
-                  ? "Update Project"
-                  : "Save Project"}
+                  ? "Update Domain"
+                  : "Save Domain"}
               </button>
             </div>
           </form>

@@ -514,8 +514,8 @@ const TimeSheet: React.FC = () => {
                   <tr>
                     {[
                       "S.No",
-                      "Project",
-                      "Module",
+                      "Domain",
+                      "Job",
                       "Task Type",
                       "From",
                       "To",

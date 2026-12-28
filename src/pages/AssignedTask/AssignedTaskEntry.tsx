@@ -628,7 +628,7 @@ const AssignedTaskEntry: React.FC = () => {
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
-                    {["S.No", "Project", "Module", "Task", "Assigned By", "Assigned", "Status", "Progress", "Hours", "Action"].map(
+                    {["S.No", "Domain", "Job", "Task", "Assigned By", "Assigned", "Status", "Progress", "Hours", "Action"].map(
                       (h, i) => (
                         <th key={i} className={cls.th}>
                           {h}
