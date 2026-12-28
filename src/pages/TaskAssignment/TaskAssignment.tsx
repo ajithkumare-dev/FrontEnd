@@ -869,7 +869,7 @@ const TaskAssignment: React.FC = () => {
       <div className="px-3 sm:px-5 pb-5">
         <div className={ui.panel}>
           <div className={cls.panelHead}>
-            <div className={cls.panelTitle}>Assignments</div>
+            <div className={cls.panelTitle}></div>
             <div className="flex items-center gap-2.5">
               <div className="relative" ref={exportRef}>
                 <button

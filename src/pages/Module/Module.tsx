@@ -640,7 +640,7 @@ const Prjmodule: React.FC = () => {
       <div className="px-3 sm:px-5 pb-5">
         <div className={cls.panel}>
           <div className={cls.panelHead}>
-            <div className={cls.panelTitle}>Project Modules</div>
+            <div className={cls.panelTitle}></div>
 
             <div className="flex items-center gap-2.5">
               <div className="relative" ref={exportRef}>

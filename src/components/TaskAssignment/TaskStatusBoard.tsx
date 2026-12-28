@@ -354,7 +354,7 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
       <div className="rounded-xl border border-[#e3e6ea] bg-white p-3 sm:p-3.5">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-[repeat(6,minmax(0,1fr))_auto] items-end">
           <div>
-            <label className={label}>Project</label>
+            <label className={label}>Domain</label>
             <select className={input} value={filters.projectId}
               onChange={(e) => set({ projectId: e.target.value, moduleId: "" })}>
               <option value="">All</option>
@@ -364,10 +364,10 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
             </select>
           </div>
           <div>
-            <label className={label}>Module</label>
+            <label className={label}>Job</label>
             <select className={input} value={filters.moduleId} disabled={!filters.projectId}
               onChange={(e) => set({ moduleId: e.target.value })}>
-              <option value="">{filters.projectId ? "All" : "Select project first"}</option>
+              <option value="">{filters.projectId ? "All" : "Select domain first"}</option>
               {modules.map((m) => (
                 <option key={m.MODULE_ID} value={m.MODULE_ID}>{m.MODULE_NAME}</option>
               ))}
@@ -447,7 +447,7 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
                 <input type="checkbox" aria-label="Select all" checked={allChecked}
                   disabled={visible.length === 0} onChange={toggleAll} />
               </th>
-              {["S.No", "Project", "Module", "Task", "Employee", "Assigned", "Task Status", "Hours", "Action"].map(
+              {["S.No", "Domain", "Job", "Task", "Employee", "Assigned", "Task Status", "Hours", "Action"].map(
                 (h) => <th key={h} className={th}>{h}</th>,
               )}
             </tr>
