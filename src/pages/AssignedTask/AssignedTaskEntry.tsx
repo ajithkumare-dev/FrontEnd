@@ -5,8 +5,8 @@ import { toast } from "react-toastify";
 import { History, Clock, Pencil, Trash2, AlertTriangle, X, Search } from "lucide-react";
 import {
   TASK_STATUS_OPTIONS, LOCKED_TASK_STATUS, taskStatusLabel,
-  type ActTaskType, type ActMyTask, type ActTaskEntry, type TaskStatus,
-  addActTaskEntry, deleteActTaskEntry, fetchActTaskTypes, fetchActMyTasks, fetchActTaskEntries,
+  type ActMyTask, type ActTaskEntry, type TaskStatus,
+  addActTaskEntry, deleteActTaskEntry, fetchActMyTasks, fetchActTaskEntries,
   updateActTaskEntry, updateActTaskStatus,
 } from "../../api/AssignedTaskEntryApiServices";
 
@@ -144,14 +144,13 @@ const modalStack: object[] = [];
 
 const Modal: React.FC<{
   title: string;
-  subtitle?: React.ReactNode;
   onClose: () => void;
   wide?: boolean;
   small?: boolean;
   elevated?: boolean;
   dismissOnBackdrop?: boolean;
   children: React.ReactNode;
-}> = ({ title, subtitle, onClose, wide, small, elevated, dismissOnBackdrop = true, children }) => {
+}> = ({ title, onClose, wide, small, elevated, dismissOnBackdrop = true, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -201,12 +200,7 @@ const Modal: React.FC<{
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#e3e6ea] bg-white px-4 py-3.5 sm:px-5 sm:py-4">
-          <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-semibold leading-snug text-slate-800">{title}</h2>
-            {subtitle && (
-              <div className="mt-0.5 text-sm leading-snug text-gray-500 break-words">{subtitle}</div>
-            )}
-          </div>
+          <h2 className="min-w-0 text-base sm:text-lg font-semibold leading-snug text-slate-800">{title}</h2>
           <button
             type="button"
             className="-mr-1.5 -mt-1 shrink-0 rounded-md p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#24a7f8]"
@@ -223,9 +217,11 @@ const Modal: React.FC<{
 };
 
 // entries can only be made for today, so the form has no status / percentage
-const emptyForm = () => ({
+const emptyForm = (t?: ActMyTask) => ({
+  project_id: t?.project_id ?? 0,
+  module_id: t?.module_id ?? 0,
+  task_id: t?.task_id ?? 0,
   activity_date: todayStr(),
-  task_type_id: 0,
   start_time: "",
   end_time: "",
   description: "",
@@ -254,9 +250,8 @@ const AssignedTaskEntry: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [myTasks, setMyTasks] = useState<ActMyTask[]>([]);
-  const [taskTypes, setTaskTypes] = useState<ActTaskType[]>([]);
 
-  const [logTask, setLogTask] = useState<ActMyTask | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
   const [editEntry, setEditEntry] = useState<ActTaskEntry | null>(null);
   const [logForm, setLogForm] = useState<LogForm>(emptyForm());
   const [submitted, setSubmitted] = useState(false);
@@ -274,6 +269,15 @@ const AssignedTaskEntry: React.FC = () => {
     !!historyTask && !historyLocked && (e.activity_date || "").slice(0, 10) === todayStr();
 
   const setField = (patch: Partial<LogForm>) => setLogForm((p) => ({ ...p, ...patch }));
+
+  // ─── Domain → Job → Task options (only the user's open tasks) ─────────────────
+
+  const openTasks = myTasks.filter((t) => !isLocked(t));
+  const domainOptions = [...new Map(openTasks.map((t) => [t.project_id, t.project_name]))];
+  const domainTasks = openTasks.filter((t) => t.project_id === logForm.project_id);
+  const jobOptions = [...new Map(domainTasks.map((t) => [t.module_id, t.module_name]))];
+  const taskOptions = domainTasks.filter((t) => t.module_id === logForm.module_id);
+  const selectedTask = taskOptions.find((t) => t.task_id === logForm.task_id);
 
   // ─── Loaders ──────────────────────────────────────────────────────────────────
 
@@ -314,9 +318,6 @@ const AssignedTaskEntry: React.FC = () => {
   useEffect(() => {
     if (sessionMissing) return;
     loadMyTasks();
-    fetchActTaskTypes(instId, divId)
-      .then(setTaskTypes)
-      .catch(() => toast.error("Could not load task types."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -328,7 +329,9 @@ const AssignedTaskEntry: React.FC = () => {
     const f = logForm;
     const e: Record<string, string> = {};
     if (f.activity_date !== todayStr()) e.activity_date = "Entries can be made only for today";
-    if (!f.task_type_id) e.task_type_id = "Select a task type";
+    if (!f.project_id) e.project_id = "Select a domain";
+    if (!f.module_id) e.module_id = "Select a job";
+    if (!f.task_id) e.task_id = "Select a task";
     if (!f.start_time) e.start_time = "Enter a start time";
     if (!f.end_time) e.end_time = "Enter an end time";
     else if (f.start_time && f.end_time <= f.start_time)
@@ -339,8 +342,10 @@ const AssignedTaskEntry: React.FC = () => {
 
   const err = (k: string) => (submitted ? errors[k] : undefined);
 
+  // entries are loaded only for the task open in Work View
   const overlap = useMemo(() => {
-    if (!logTask || !historyTask || taskKey(historyTask) !== taskKey(logTask)) return null;
+    if (!logOpen || !historyTask || !selectedTask || taskKey(historyTask) !== taskKey(selectedTask))
+      return null;
     if (!logForm.start_time || !logForm.end_time || dur <= 0) return null;
     return (
       entries.find(
@@ -351,13 +356,13 @@ const AssignedTaskEntry: React.FC = () => {
           toMin(logForm.start_time) < toMin(e.end_time)
       ) ?? null
     );
-  }, [entries, logTask, historyTask, editEntry, logForm.activity_date, logForm.start_time, logForm.end_time, dur]);
+  }, [entries, logOpen, selectedTask, historyTask, editEntry, logForm.activity_date, logForm.start_time, logForm.end_time, dur]);
 
   // ─── Log work / update ────────────────────────────────────────────────────────
 
   const openLog = (t: ActMyTask) => {
     if (isLocked(t)) return;
-    const base = emptyForm();
+    const base = emptyForm(t);
     if (historyTask && taskKey(historyTask) === taskKey(t)) {
       const last = entries
         .filter((e) => (e.activity_date || "").slice(0, 10) === base.activity_date && e.end_time)
@@ -370,14 +375,13 @@ const AssignedTaskEntry: React.FC = () => {
     setEditEntry(null);
     setLogForm(base);
     setSubmitted(false);
-    setLogTask(t);
+    setLogOpen(true);
   };
 
   const openEdit = (e: ActTaskEntry) => {
     if (!historyTask || !canModifyEntry(e)) return;
     const form: LogForm = {
-      activity_date: todayStr(),
-      task_type_id: e.task_type_id || 0,
+      ...emptyForm(historyTask),
       start_time: hhmm(e.start_time),
       end_time: hhmm(e.end_time),
       description: e.entry_task_description || "",
@@ -387,11 +391,11 @@ const AssignedTaskEntry: React.FC = () => {
     setEditEntry(e);
     setLogForm(form);
     setSubmitted(false);
-    setLogTask(historyTask);
+    setLogOpen(true);
   };
 
   const closeLog = () => {
-    setLogTask(null);
+    setLogOpen(false);
     setEditEntry(null);
     setSubmitted(false);
   };
@@ -412,17 +416,18 @@ const AssignedTaskEntry: React.FC = () => {
   };
 
   const submitLog = async () => {
-    if (!logTask) return;
+    if (!logOpen) return;
     setSubmitted(true);
     if (Object.keys(errors).length) return toast.error("Please fix the highlighted fields");
+    if (!selectedTask) return toast.error("Select a task");
 
     const f = logForm;
     const payload = {
       inst_id: instId,
       div_id: divId,
       emp_id: staffId,
-      ...keyOf(logTask),
-      task_type_id: f.task_type_id,
+      ...keyOf(selectedTask),
+      task_type_id: selectedTask.task_id, // task id is saved as the task type id
       entry_task_description: f.description.trim(),
       start_time: f.start_time,
       end_time: f.end_time,
@@ -439,10 +444,9 @@ const AssignedTaskEntry: React.FC = () => {
 
       if (res.ok) {
         toast.success(res.message || (editEntry ? "Work entry updated" : "Work entry saved"));
-        const task = logTask;
         closeLog();
-        if (historyTask) await refreshHistory(task);
-        else loadMyTasks();
+        if (historyTask) await refreshHistory(historyTask);
+        else await loadMyTasks();
       } else {
         toast.error(res.message || "Failed to save entry");
       }
@@ -898,16 +902,7 @@ const AssignedTaskEntry: React.FC = () => {
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr>
-                      {[
-                        "S.No",
-                        "Date",
-                        "Task Type",
-                        "From",
-                        "To",
-                        "Hours",
-                        "Work Done",
-                        "Action",
-                      ].map((h, i) => (
+                      {["S.No", "Date", "From", "To", "Hours", "Work Done", "Action"].map((h, i) => (
                         <th key={i} className={cls.th}>
                           {h}
                         </th>
@@ -919,7 +914,6 @@ const AssignedTaskEntry: React.FC = () => {
                       <tr key={r.entry_id} className="hover:bg-[#fafbfc]">
                         <td className={cls.td}>{i + 1}</td>
                         <td className={`${cls.td} whitespace-nowrap`}>{fmt(r.activity_date)}</td>
-                        <td className={cls.td}>{r.task_type_name}</td>
                         <td className={cls.td}>{hhmm(r.start_time)}</td>
                         <td className={cls.td}>{hhmm(r.end_time)}</td>
                         <td className={`${cls.td} tabular-nums`}>
@@ -937,7 +931,7 @@ const AssignedTaskEntry: React.FC = () => {
                   <tfoot>
                     <tr className="bg-[#f5f7f9]">
                       <td
-                        colSpan={5}
+                        colSpan={4}
                         className="px-2.5 py-2 text-right text-sm font-semibold text-slate-700"
                       >
                         Total Hours
@@ -964,7 +958,7 @@ const AssignedTaskEntry: React.FC = () => {
                       </div>
                     </div>
                     <div className="mt-1 text-xs text-gray-500">
-                      {r.task_type_name} · {hhmm(r.start_time)} – {hhmm(r.end_time)}
+                      {hhmm(r.start_time)} – {hhmm(r.end_time)}
                     </div>
                     <p className="mt-2 text-sm text-gray-800 break-words">
                       {r.entry_task_description}
@@ -1004,25 +998,85 @@ const AssignedTaskEntry: React.FC = () => {
       )}
 
       {/* ───── Log work / update modal ───── */}
-      {logTask && (
+      {logOpen && (
         <Modal
           title={editEntry ? "Update Work Entry" : "New Entry"}
-          subtitle={
-            <div className="min-w-0">
-              <div className="text-[11px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 break-words">
-                {logTask.project_name} <span className="mx-1 text-gray-400">/</span>{" "}
-                {logTask.module_name}
-              </div>
-              <div className="mt-1 text-sm sm:text-base font-semibold text-slate-800 break-words">
-                {logTask.task_title}
-              </div>
-            </div>
-          }
           dismissOnBackdrop={false}
           onClose={requestCloseLog}
         >
           <div className={cls.grid2}>
             <div className={cls.field}>
+              <label htmlFor="te-domain" className={cls.label}>
+                Domain *
+              </label>
+              <select
+                id="te-domain" 
+                className={inputCls(err("project_id"))}
+                aria-invalid={!!err("project_id")}
+                value={logForm.project_id}
+                disabled
+                onChange={(e) =>
+                  setField({ project_id: Number(e.target.value), module_id: 0, task_id: 0 })
+                }
+              >
+                <option value={0}>Select Domain</option>
+                {domainOptions.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <FieldError msg={err("project_id")} />
+            </div>
+            <div className={cls.field}>
+              <label htmlFor="te-job" className={cls.label}>
+                Job *
+              </label>
+              <select
+                id="te-job"
+                className={inputCls(err("module_id"))}
+                aria-invalid={!!err("module_id")}
+                value={logForm.module_id}
+                disabled
+                onChange={(e) => setField({ module_id: Number(e.target.value), task_id: 0 })}
+              >
+                <option value={0}>
+                  {logForm.project_id ? "Select Job" : "Select a domain first"}
+                </option>
+                {jobOptions.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <FieldError msg={err("module_id")} />
+            </div>
+          </div>
+
+          <div className={`${cls.field} mb-3`}>
+            <label htmlFor="te-task" className={cls.label}>
+              Task *
+            </label>
+            <select
+              id="te-task"
+              className={inputCls(err("task_id"))}
+              aria-invalid={!!err("task_id")}
+              value={logForm.task_id}
+              disabled
+              onChange={(e) => setField({ task_id: Number(e.target.value) })}
+            >
+              <option value={0}>{logForm.module_id ? "Select Task" : "Select a job first"}</option>
+              {taskOptions.map((t) => (
+                <option key={t.task_id} value={t.task_id}>
+                  {t.task_title}
+                </option>
+              ))}
+            </select>
+            <FieldError msg={err("task_id")} />
+          </div>
+
+          <div className={cls.grid2}>
+            <div className={`${cls.field} col-span-full`}>
               <label htmlFor="te-date" className={cls.label}>
                 Date *
               </label>
@@ -1039,26 +1093,6 @@ const AssignedTaskEntry: React.FC = () => {
                 onChange={() => undefined}
               />
               <FieldError msg={err("activity_date")} />
-            </div>
-            <div className={cls.field}>
-              <label htmlFor="te-type" className={cls.label}>
-                Task Type *
-              </label>
-              <select
-                id="te-type"
-                className={inputCls(err("task_type_id"))}
-                aria-invalid={!!err("task_type_id")}
-                value={logForm.task_type_id}
-                onChange={(e) => setField({ task_type_id: Number(e.target.value) })}
-              >
-                <option value={0}>-- Select --</option>
-                {taskTypes.map((a) => (
-                  <option key={a.task_type_id} value={a.task_type_id}>
-                    {a.task_type_name}
-                  </option>
-                ))}
-              </select>
-              <FieldError msg={err("task_type_id")} />
             </div>
             <div className={cls.field}>
               <label htmlFor="te-from" className={cls.label}>

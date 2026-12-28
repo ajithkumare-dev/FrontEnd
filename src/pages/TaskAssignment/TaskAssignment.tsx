@@ -15,6 +15,7 @@ import WorkHistoryModal from "../../components/TaskAssignment/WorkHistoryModal";
 import { FieldError, Modal, Progress, cls, fmt, inputCls, statusClass, statusLabel, } from "../../components/TaskAssignment/taskUi";
 import { getTaskList, type TaskResponse } from "../../api/TaskApiServices";
 import TaskModal from "../../components/TaskAssignment/TaskModel";
+import { listDomainTaskMapping } from "../../api/DomainTaskMappingApiService";
 
 const DEFAULT_DIV_ID = 1;
 
@@ -182,7 +183,7 @@ const TaskAssignment: React.FC = () => {
   const [staffList, setStaffList] = useState<StaffDetailsRow[]>([]);
   const [empSuggestRow, setEmpSuggestRow] = useState<string | null>(null);
   const [assignedDate, setAssignedDate] = useState(today());
-  const [rows, setRows] = useState<Row[]>([newRow()]);
+  const [rows, setRows] = useState<Row[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const baseForm = useRef("");
 
@@ -520,6 +521,29 @@ const TaskAssignment: React.FC = () => {
       (r) => r.PROJECT_ID === formProjectId && r.MODULE_ID === formModuleId && r.TASK_ID === taskId,
     );
 
+  // auto-fill employees from the Domain + Job mapping (new assignments only)
+  useEffect(() => {
+    if (!isModalOpen || editingTaskId !== null) return;
+    setRows([]);
+    if (formProjectId === null || formModuleId === null) return;
+    let ignore = false;
+    listDomainTaskMapping({
+      INST_ID: selectedinstId,
+      DIV_ID: DEFAULT_DIV_ID,
+      PROJECT_ID: formProjectId,
+      MODULE_ID: formModuleId,
+    })
+      .then((data) => {
+        if (ignore || data.length === 0) return;
+        // EMP_NAME is filled in by the existing staffList effect
+        setRows(data.map((m) => ({ ...newRow(), EMP_ID: m.STAFF_ID, EMP_TEXT: m.STAFF_ID })));
+      })
+      .catch(() => toast.error("Could not load mapped employees"));
+    return () => {
+      ignore = true;
+    };
+  }, [isModalOpen, editingTaskId, selectedinstId, formProjectId, formModuleId]);
+
   // ---------- form helpers ----------
 
   const resetForm = () => {
@@ -529,7 +553,7 @@ const TaskAssignment: React.FC = () => {
     setTaskTitle("");
     setEmpSuggestRow(null);
     setAssignedDate(today());
-    setRows([newRow()]);
+    setRows([]);
     setSubmitted(false);
     setFormTaskId(null);
     setIsTaskModalOpen(false);
@@ -601,7 +625,7 @@ const TaskAssignment: React.FC = () => {
 
   const handleOpenAdd = () => {
     resetForm();
-    baseForm.current = JSON.stringify([null, null, "", today(), [""]]);
+    baseForm.current = JSON.stringify([null, null, "", today(), []]);
     setIsModalOpen(true);
   };
 
@@ -1138,6 +1162,15 @@ const TaskAssignment: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
+                    {rows.length === 0 && (
+                      <tr>
+                        <td colSpan={2} className={cls.td}>
+                         {formModuleId === null
+                            ? "Select a domain and job to load mapped employees."
+                            : "No employees added. Click Add Employee."}
+                        </td>
+                      </tr>
+                    )}
                     {rows.map((r) => (
                       <tr key={r.key}>
                         <td className={`${cls.td} !text-left`}>
@@ -1203,7 +1236,7 @@ const TaskAssignment: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}
-                            disabled={rows.length === 1}
+                            // disabled={rows.length === 1}
                             className={`${cls.btnDanger} ${cls.btnSm}`}
                             aria-label="Remove employee"
                           >
@@ -1231,7 +1264,7 @@ const TaskAssignment: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}
-                        disabled={rows.length === 1}
+                        // disabled={rows.length === 1}
                         className={`${cls.btnDanger} ${cls.btnSm} !h-[30px]`}
                         aria-label="Remove employee"
                       >

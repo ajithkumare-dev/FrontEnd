@@ -15,6 +15,8 @@ import {
 } from "../../api/TaskApiServices";
 import { getPrjmodule } from "../../api/ModuleApiService";
 import { fetchInstitutionList, type InstitutionData } from "../../api/loginApiServices";
+import { fetchMappingStaff } from "../../api/DomainTaskMappingApiService";
+import { type StaffDetailsRow } from "../../api/TransactionApiService";
 
 // ─── Shared look & feel and Modal (same as Project page) ───
 
@@ -227,7 +229,9 @@ const Tasks: React.FC = () => {
   const [moduleNames, setModuleNames] = useState<Record<string, string>>({});
   const [modalModules, setModalModules] = useState<ModuleOption[]>([]);
   const [formData, setFormData] = useState(emptyForm(selectedinstId));
-
+  const [staffList, setStaffList] = useState<StaffDetailsRow[]>([]);
+  const [approverTerm, setApproverTerm] = useState("");
+  
   // table
   const [tableSearch, setTableSearch] = useState("");
   const [entriesPerPage, setEntriesPerPage] = useState(25);
@@ -342,6 +346,23 @@ const Tasks: React.FC = () => {
     setFilterProjectId(0);
     sessionStorage.setItem("inst_id", String(instId));
   };
+
+  useEffect(() => {
+    setStaffList([]);
+    if (!selectedinstId) return;
+    let ignore = false;
+    fetchMappingStaff({ INST_ID: selectedinstId, DIV_ID: DEFAULT_DIV_ID })
+      .then((data) => { if (!ignore) setStaffList(data); })
+      .catch(() => toast.error("Could not load employees"));
+    return () => { ignore = true; };
+  }, [selectedinstId]);
+
+  const approver = staffList.find((s) => s.Staff_Id === formData.APPROVER_BY);
+  const approverMatches = staffList.filter((s) =>
+    `${s.Staff_Name} ${s.Staff_Id} ${s.DESIG_NAME ?? ""}`
+      .toLowerCase()
+      .includes(approverTerm.trim().toLowerCase()),
+  );
 
   // ─── Search / Sort / Pagination ───
 
@@ -501,6 +522,7 @@ const Tasks: React.FC = () => {
     setIsModalOpen(false);
     setEditingTask(null);
     setFormData(emptyForm(selectedinstId));
+    setApproverTerm("");
   };
 
   const handleChange = (
@@ -847,10 +869,47 @@ const Tasks: React.FC = () => {
               </label>
             </div>
 
-            <label className={cls.field}>
+            {/* <label className={cls.field}>
               <span className={cls.label}>Approver (PM / Team Leader) *</span>
               <input type="text" name="APPROVER_BY" maxLength={20} value={formData.APPROVER_BY} onChange={handleChange} className={cls.input} required />
-            </label>
+            </label> */}
+
+            <div className={cls.field}>
+              <span className={cls.label}>Approver (PM / Team Leader) *</span>
+              <input
+                type="text"
+                aria-label="Search approver"
+                placeholder="Search name, id or designation"
+                value={approverTerm}
+                onChange={(e) => setApproverTerm(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                className={cls.input}
+              />
+              <ul className="max-h-48 overflow-y-auto rounded-md border border-gray-300">
+                {approverMatches.length === 0 && (
+                  <li className="px-3 py-2 text-sm text-gray-500">No employees found</li>
+                )}
+                {approverMatches.slice(0, 100).map((s) => (
+                  <li key={s.Staff_Id} className="border-b border-gray-100">
+                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-[#e6f1fe]">
+                      <input
+                        type="radio"
+                        name="approver"
+                        checked={formData.APPROVER_BY === s.Staff_Id}
+                        onChange={() => setFormData((prev) => ({ ...prev, APPROVER_BY: s.Staff_Id }))}
+                      />
+                      <span className="text-sm">
+                        <span className="block font-medium">{s.Staff_Name} ({s.Staff_Id})</span>
+                        <span className="block text-xs text-gray-500">{s.DESIG_NAME}</span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <span className="text-xs text-gray-500">
+                Selected: {approver ? `${approver.Staff_Name} (${approver.Staff_Id})` : formData.APPROVER_BY || "None"}
+              </span>
+            </div>
 
             <div className={`${cls.modalActions} border-t border-[#e3e6ea] pt-3`}>
               <button type="button" onClick={handleCloseModal} disabled={saving} className={cls.btnCancel}>Cancel</button>

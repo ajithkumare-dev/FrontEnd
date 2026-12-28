@@ -18,7 +18,7 @@ import AssignedTaskEntry from "./pages/AssignedTask/AssignedTaskEntry";
 import TimeSheet from "./pages/TimeSheet/TimeSheet";
 import ApproverTimeSheet from "./pages/ApproverTimeSheet/ApproverTimesheet";
 import TaskApprover from "./pages/ApproverTask/TaskApprover";
-
+import DomainTaskMapping from "./pages/DomainTaskMapping/DomainTaskMapping";
 
 /* ================= USER SESSION INIT ================= */
 const initializeUserFromSession = (): boolean => {
@@ -182,6 +182,13 @@ const AppRoutes: React.FC = () => {
           }
         />
 
+        <Route path="/DomainTaskAssigining"
+          element={
+            <ProtectedRoutes>
+              <DomainTaskMapping />
+            </ProtectedRoutes>
+          }
+        />
         
  
         <Route path="notauthorized" element={<NotAuthorized />} />
