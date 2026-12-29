@@ -18,14 +18,23 @@ import {
 
 // ─── Look & feel ────────────────────────────────────────────────────────────────
 
-const badgeBase =
-  "inline-flex items-center justify-center gap-1 min-w-[95px] px-3 py-1 rounded-full text-[13px] font-semibold border";
+// const badgeBase =
+//   "inline-flex items-center justify-center gap-1 min-w-[95px] px-3 py-1 rounded-full text-[13px] font-semibold border";
+// const badge = {
+//   green: `${badgeBase} bg-[#e8f7ee] text-[#166534] border-[#b7e4c7]`,
+//   yellow: `${badgeBase} bg-[#fff7d6] text-[#9a6700] border-[#f3d98b]`,
+//   blue: `${badgeBase} bg-[#e6f1fe] text-[#1d4ed8] border-[#bfdbfe]`,
+//   red: `${badgeBase} bg-[#fdecec] text-[#b42318] border-[#f5b5b0]`,
+//   gray: `${badgeBase} bg-gray-100 text-gray-700 border-gray-300`,
+// };
+
+const badgeBase = "text-[13px] font-semibold";
 const badge = {
-  green: `${badgeBase} bg-[#e8f7ee] text-[#166534] border-[#b7e4c7]`,
-  yellow: `${badgeBase} bg-[#fff7d6] text-[#9a6700] border-[#f3d98b]`,
-  blue: `${badgeBase} bg-[#e6f1fe] text-[#1d4ed8] border-[#bfdbfe]`,
-  red: `${badgeBase} bg-[#fdecec] text-[#b42318] border-[#f5b5b0]`,
-  gray: `${badgeBase} bg-gray-100 text-gray-700 border-gray-300`,
+  green: `${badgeBase} text-[#166534]`,
+  yellow: `${badgeBase} text-[#9a6700]`,
+  blue: `${badgeBase} text-[#1d4ed8]`,
+  gray: `${badgeBase} text-gray-700`,
+  red: `${badgeBase} text-[#b42318]`,
 };
 
 const STATUSES: BoardStatus[] = ["P", "I", "C"];

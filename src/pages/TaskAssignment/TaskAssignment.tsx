@@ -810,20 +810,14 @@ const TaskAssignment: React.FC = () => {
       sortable: false,
       priority: 2,
       render: (a) => (
-        <div className="flex flex-wrap justify-center gap-1.5">
+        <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
           {a.employees.map((emp) => (
-            <button
+            <span
               key={emp.EMP_ID}
-              type="button"
-              className={`${statusClass(emp.TASK_STATUS)} transition hover:-translate-y-0.5`}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenView(a, emp.EMP_ID);
-              }}
-              title={`${empLabel(emp.EMP_ID)} · View work history`}
+              className={`${statusClass(emp.TASK_STATUS)} !min-w-0 !p-0 !bg-transparent !border-0 !rounded-none !shadow-none !cursor-default`}
             >
               {empLabel(emp.EMP_ID)} · {statusLabel(emp.TASK_STATUS)}
-            </button>
+            </span>
           ))}
         </div>
       ),
@@ -971,7 +965,7 @@ const TaskAssignment: React.FC = () => {
           </div>
 
           <div className="px-3 sm:px-4 pb-2 hidden sm:block text-xs text-gray-500">
-            Select an employee badge or View to see that employee's work history for the task.
+             Click View to see work history for the task.
           </div>
 
           {/* ── Table ── */}

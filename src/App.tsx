@@ -19,7 +19,7 @@ import TimeSheet from "./pages/TimeSheet/TimeSheet";
 import ApproverTimeSheet from "./pages/ApproverTimeSheet/ApproverTimesheet";
 import TaskApprover from "./pages/ApproverTask/TaskApprover";
 import DomainTaskMapping from "./pages/DomainTaskMapping/DomainTaskMapping";
-import TaskAssignedEntry_test from "./pages/AssignedTask/TaskAssignedEntry_test";
+import AssignedTaskEntry_old from "./pages/AssignedTask/AssignedTaskEntry_old";
 
 /* ================= USER SESSION INIT ================= */
 const initializeUserFromSession = (): boolean => {
@@ -168,10 +168,10 @@ const AppRoutes: React.FC = () => {
           }
         />
 
-        <Route path="/TaskAssignedEntry_test"
+        <Route path="/TaskAssignedEntry_old"
           element={
             <ProtectedRoutes>
-              <TaskAssignedEntry_test/>
+              <AssignedTaskEntry_old/>
             </ProtectedRoutes>
           }
         />

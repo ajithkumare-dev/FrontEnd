@@ -65,12 +65,19 @@ const cls = {
     "flex flex-wrap items-center justify-end gap-2 flex-col-reverse sm:flex-row [&>button]:max-sm:w-full",
 };
 
-const badgeBase =
-  "inline-flex items-center justify-center min-w-[95px] px-3 py-1.5 rounded-full text-[13px] font-semibold border";
+// const badgeBase =
+//   "inline-flex items-center justify-center min-w-[95px] px-3 py-1.5 rounded-full text-[13px] font-semibold border";
+// const badge = {
+//   green: `${badgeBase} bg-[#e8f7ee] text-[#166534] border-[#b7e4c7]`,
+//   yellow: `${badgeBase} bg-[#fff7d6] text-[#9a6700] border-[#f3d98b]`,
+//   gray: `${badgeBase} bg-gray-100 text-gray-700 border-gray-300`,
+// };
+
+const badgeBase = "text-[13px] font-semibold";
 const badge = {
-  green: `${badgeBase} bg-[#e8f7ee] text-[#166534] border-[#b7e4c7]`,
-  yellow: `${badgeBase} bg-[#fff7d6] text-[#9a6700] border-[#f3d98b]`,
-  gray: `${badgeBase} bg-gray-100 text-gray-700 border-gray-300`,
+  green: `${badgeBase} text-[#166534]`,
+  yellow: `${badgeBase} text-[#9a6700]`,
+  gray: `${badgeBase} text-gray-700`,
 };
 
 // ─── Modal (matches taskUi.Modal) ──────────────────────────────────────────────
