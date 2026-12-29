@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 import { Plus, Trash2 } from "lucide-react";
 import { fetchProjectList, type ProjectItem } from "../../api/ProjectApiService";
 import { getPrjmodule } from "../../api/ModuleApiService";
-import { fetchActTaskTypes, type ActTaskType } from "../../api/AssignedTaskEntryApiServices";
+import { getTaskList, type TaskResponse } from "../../api/TaskApiServices";
 import {
   type ActTimesheetItem,
   deleteTimesheetRow, fetchTimesheet, saveTimesheet,
@@ -118,21 +118,25 @@ const rowHours = (r: TsRow) =>
     : 0;
 
 // ─── Row editor (shared by mobile card + desktop table cell) ────────────────────
+const taskMapKey = (projectId: number | null, moduleId: number | null) =>
+  `${projectId}-${moduleId}`;
 
 const RowEditor: React.FC<{
   row: TsRow;
   projects: ProjectItem[];
-  taskTypes: ActTaskType[];
+  tasksMap: Record<string, TaskResponse[]>;
   modulesMap: Record<number, ModuleOption[]>;
   onChange: (patch: Partial<TsRow>) => void;
   onChangeProject: (projectId: number) => void;
+  onChangeModule: (moduleId: number) => void;
   disabled?: boolean;
-}> = ({ row, projects, taskTypes, modulesMap, onChange, onChangeProject, disabled }) => {
+}> = ({ row, projects, tasksMap, modulesMap, onChange, onChangeProject, onChangeModule, disabled }) => {
   const modules = row.project_id ? modulesMap[row.project_id] || [] : [];
+  const tasks = tasksMap[taskMapKey(row.project_id, row.module_id)] || [];
   return (
     <>
       <div className={cls.cardField}>
-        <label className={cls.cardLabel}>Project</label>
+        <label className={cls.cardLabel}>Domain</label>
         <select
           className={cls.input}
           value={row.project_id ?? 0}
@@ -149,12 +153,12 @@ const RowEditor: React.FC<{
       </div>
 
       <div className={cls.cardField}>
-        <label className={cls.cardLabel}>Module</label>
+        <label className={cls.cardLabel}>Job</label>
         <select
           className={cls.input}
           value={row.module_id ?? 0}
           disabled={!row.project_id || disabled}
-          onChange={(e) => onChange({ module_id: Number(e.target.value) || null })}
+          onChange={(e) => onChangeModule(Number(e.target.value))} 
         >
           <option value={0}>-- Select --</option>
           {modules.map((m) => (
@@ -166,18 +170,16 @@ const RowEditor: React.FC<{
       </div>
 
       <div className={cls.cardField}>
-        <label className={cls.cardLabel}>Task Type</label>
+        <label className={cls.cardLabel}>Task</label>
         <select
           className={cls.input}
           value={row.task_type_id ?? 0}
-          disabled={disabled}
+          disabled={!row.module_id || disabled}
           onChange={(e) => onChange({ task_type_id: Number(e.target.value) || null })}
         >
           <option value={0}>-- Select --</option>
-          {taskTypes.map((a) => (
-            <option key={a.task_type_id} value={a.task_type_id}>
-              {a.task_type_name}
-            </option>
+          {tasks.map((t) => (
+            <option key={t.TASK_ID} value={t.TASK_ID}>{t.TASK_TITLE}</option>
           ))}
         </select>
       </div>
@@ -232,7 +234,8 @@ const TimeSheet: React.FC = () => {
   const [date, setDate] = useState(todayStr());
   const [rows, setRows] = useState<TsRow[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [taskTypes, setTaskTypes] = useState<ActTaskType[]>([]);
+  const [tasksMap, setTasksMap] = useState<Record<string, TaskResponse[]>>({});
+  const fetchedTasks = useRef(new Set<string>());
   const [modulesMap, setModulesMap] = useState<Record<number, ModuleOption[]>>({});
 
   const fetchedProjects = useRef(new Set<number>());
@@ -248,6 +251,30 @@ const TimeSheet: React.FC = () => {
     setModulesMap((prev) => ({ ...prev, [projectId]: mods }));
   };
 
+  const ensureTasks = async (projectId: number | null, moduleId: number | null) => {
+    if (!projectId || !moduleId) return;
+    const key = taskMapKey(projectId, moduleId);
+    if (fetchedTasks.current.has(key)) return;
+    fetchedTasks.current.add(key);
+    try {
+      const list = await getTaskList({
+        INST_ID: instId,
+        DIV_ID: divId,
+        PROJECT_ID: projectId,
+        MODULE_ID: moduleId,
+      });
+      if (list.length === 0) fetchedTasks.current.delete(key);
+      setTasksMap((prev) => ({ ...prev, [key]: list }));
+    } catch {
+      fetchedTasks.current.delete(key);
+      toast.error("Could not load tasks.");
+    }
+  };
+
+const taskName = (r: TsRow) =>
+  tasksMap[taskMapKey(r.project_id, r.module_id)]?.find((t) => t.TASK_ID === r.task_type_id)
+    ?.TASK_TITLE ?? r.task_type_name;
+
   const loadRows = async (d: string) => {
     const req = ++loadReq.current;
     const data: ActTimesheetItem[] = await fetchTimesheet(instId, divId, staffId, d);
@@ -261,7 +288,10 @@ const TimeSheet: React.FC = () => {
           .map((r) => r.project_id)
       ),
     ];
-    await Promise.all(pids.map(ensureModules));
+    await Promise.all([
+      ...pids.map(ensureModules),
+      ...data.map((r) => ensureTasks(r.project_id, r.module_id)),
+    ]);
     if (req !== loadReq.current) return;
 
     setRows(
@@ -294,9 +324,6 @@ const TimeSheet: React.FC = () => {
         setProjects([]);
         toast.error("Could not load projects.");
       });
-    fetchActTaskTypes(instId, divId)
-      .then(setTaskTypes)
-      .catch(() => toast.error("Could not load task types."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -336,8 +363,14 @@ const TimeSheet: React.FC = () => {
     ]);
 
   const changeProject = (key: string, projectId: number) => {
-    updateRow(key, { project_id: projectId || null, module_id: null });
+    updateRow(key, { project_id: projectId || null, module_id: null, task_type_id: null });
     ensureModules(projectId);
+  };
+
+  const changeModule = (key: string, moduleId: number) => {
+    const row = rows.find((r) => r.key === key);
+    updateRow(key, { module_id: moduleId || null, task_type_id: null });
+    ensureTasks(row?.project_id ?? null, moduleId);
   };
 
   const deleteSavedRow = async (r: TsRow) => {
@@ -422,7 +455,7 @@ const TimeSheet: React.FC = () => {
       if (!r.project_id || !r.module_id)
         return toast.error("Select project and module for every row");
       if (!r.task_type_id)
-        return toast.error("Select a task type for every row");
+        return toast.error("Select a task for every row");
       if (!r.start_time || !r.end_time)
         return toast.error("Enter from and to time for every row");
       if (r.end_time <= r.start_time)
@@ -489,7 +522,8 @@ const TimeSheet: React.FC = () => {
 
               <div className="flex items-center justify-between gap-3 sm:ml-auto">
                 <button
-                  className={`${cls.btnSecondary} w-full sm:w-auto`}
+                  type="button"
+                  className={`${cls.btnPrimary} w-full sm:w-auto`}
                   onClick={addRow}
                   disabled={saving}
                 >
@@ -575,17 +609,10 @@ const TimeSheet: React.FC = () => {
                               className={cls.input}
                               value={r.module_id ?? 0}
                               disabled={!r.project_id}
-                              onChange={(e) =>
-                                updateRow(r.key, {
-                                  module_id: Number(e.target.value) || null,
-                                })
-                              }
+                              onChange={(e) => changeModule(r.key, Number(e.target.value))}
                             >
                               <option value={0}>-- Select --</option>
-                              {(r.project_id
-                                ? modulesMap[r.project_id] || []
-                                : []
-                              ).map((m) => (
+                              {(r.project_id ? modulesMap[r.project_id] || [] : []).map((m) => (
                                 <option key={m.MODULE_ID} value={m.MODULE_ID}>
                                   {m.MODULE_NAME}
                                 </option>
@@ -601,25 +628,20 @@ const TimeSheet: React.FC = () => {
                             <select
                               className={cls.input}
                               value={r.task_type_id ?? 0}
+                              disabled={!r.module_id}
                               onChange={(e) =>
-                                updateRow(r.key, {
-                                  task_type_id:
-                                    Number(e.target.value) || null,
-                                })
+                                updateRow(r.key, { task_type_id: Number(e.target.value) || null })
                               }
                             >
                               <option value={0}>-- Select --</option>
-                              {taskTypes.map((a) => (
-                                <option
-                                  key={a.task_type_id}
-                                  value={a.task_type_id}
-                                >
-                                  {a.task_type_name}
+                              {(tasksMap[taskMapKey(r.project_id, r.module_id)] || []).map((t) => (
+                                <option key={t.TASK_ID} value={t.TASK_ID}>
+                                  {t.TASK_TITLE}
                                 </option>
                               ))}
                             </select>
                           ) : (
-                            r.task_type_name
+                            taskName(r)
                           )}
                         </td>
 
@@ -764,31 +786,32 @@ const TimeSheet: React.FC = () => {
                         <RowEditor
                           row={r}
                           projects={projects}
-                          taskTypes={taskTypes}
+                          tasksMap={tasksMap}
                           modulesMap={modulesMap}
                           onChange={(patch) => updateRow(r.key, patch)}
                           onChangeProject={(pid) => changeProject(r.key, pid)}
+                          onChangeModule={(mid) => changeModule(r.key, mid)}
                           disabled={saving}
                         />
                       </div>
                     ) : (
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <div className="col-span-2">
-                          <dt className="text-gray-500">Project</dt>
+                          <dt className="text-gray-500">Domain</dt>
                           <dd className="font-medium text-slate-700 break-words">
                             {r.project_name}
                           </dd>
                         </div>
                         <div className="col-span-2">
-                          <dt className="text-gray-500">Module</dt>
+                          <dt className="text-gray-500">Job</dt>
                           <dd className="font-medium text-slate-700 break-words">
                             {r.module_name}
                           </dd>
                         </div>
                         <div className="col-span-2">
-                          <dt className="text-gray-500">Task Type</dt>
+                          <dt className="text-gray-500">Task</dt>
                           <dd className="font-medium text-slate-700 break-words">
-                            {r.task_type_name}
+                             {taskName(r)}
                           </dd>
                         </div>
                         <div>

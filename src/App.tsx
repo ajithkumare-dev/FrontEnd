@@ -182,7 +182,7 @@ const AppRoutes: React.FC = () => {
           }
         />
 
-        <Route path="/DomainTaskAssigining"
+        <Route path="/DomainTaskMapping"
           element={
             <ProtectedRoutes>
               <DomainTaskMapping />
