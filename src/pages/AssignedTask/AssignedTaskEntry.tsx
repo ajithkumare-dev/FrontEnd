@@ -812,13 +812,20 @@ const AssignedTaskEntry: React.FC = () => {
         <Modal wide title="Work View" onClose={() => !saving && setHistoryTask(null)}>
           <div className="mb-4 rounded-xl border border-[#e3e6ea] bg-[#f5f7f9] p-3 sm:p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="text-[11px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 break-words">
-                  {historyTask.project_name} <span className="mx-1 text-gray-400">/</span>{" "}
-                  {historyTask.module_name}
+              <div className="min-w-0 flex-1 space-y-1 text-sm text-slate-800">
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                  <div>
+                    <span className="text-gray-500">Domain : </span>
+                    <b>{historyTask.project_name}</b>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Job : </span>
+                    <b>{historyTask.module_name}</b>
+                  </div>
                 </div>
-                <div className="mt-1 text-sm sm:text-base font-semibold text-slate-800 break-words">
-                  {historyTask.task_title}
+                <div className="break-words">
+                  <span className="text-gray-500">Task : </span>
+                  <b>{historyTask.task_title}</b>
                 </div>
               </div>
 
