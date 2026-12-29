@@ -534,9 +534,9 @@ const Prjmodule: React.FC = () => {
   // Soft delete - sets MODULE_STATUS to 'N'
   const askDelete = (row: PrjmoduleResponse) => {
     setConfirm({
-      title: "Deactivate module?",
-      message: `This will mark "${row.MODULE_NAME}" as inactive. Existing data is preserved.`,
-      confirmLabel: "Deactivate",
+      title: "Delete job?",
+      message: `This will permanently delete "${row.MODULE_NAME}". This action cannot be undone.`,
+      confirmLabel: "Delete",
       danger: true,
       onConfirm: () => handleDelete(row),
     });
@@ -552,10 +552,10 @@ const Prjmodule: React.FC = () => {
         MODULE_ID: row.MODULE_ID,
         UPDATED_USER_ID: CURRENT_USER_ID,
       });
-      toast.success("Domain job deactivated successfully");
+      toast.success("Domain job deleted successfully");
       fetchRows(row.PROJECT_ID);
     } catch (error: any) {
-      toast.error(error.message || "Failed to deactivate domain job.");
+      toast.error(error.message || "Failed to delete domain job.");
     } finally {
       setSaving(false);
     }
@@ -621,10 +621,10 @@ const Prjmodule: React.FC = () => {
             type="button"
             onClick={() => askDelete(r)}
             className={`${cls.btnDanger} ${cls.btnSm}`}
-            disabled={saving || r.MODULE_STATUS === "N"}
+            disabled={saving}
           >
             <Trash2 size={14} className="mr-[5px]" />
-            {r.MODULE_STATUS === "N" ? "Inactive" : "Deactivate"}
+            Delete
           </button>
         </div>
       ),
@@ -903,7 +903,7 @@ const Prjmodule: React.FC = () => {
                 className={cls.input}
               >
                 <option value="Y">Live</option>
-                <option value="N">Inactive (Soft Delete)</option>
+                <option value="N">Inactive</option>
               </select>
             </div>
 

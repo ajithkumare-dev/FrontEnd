@@ -14,6 +14,7 @@ import Project from "./pages/Project/Project";
 import Tasks from "./pages/Task/Tasks";
 import Module from "./pages/Module/Module";
 import TaskAssignment from "./pages/TaskAssignment/TaskAssignment";
+import SelfAssignment from "./pages/SelfAssignment/SelfAssignment";
 import AssignedTaskEntry from "./pages/AssignedTask/AssignedTaskEntry";
 import TimeSheet from "./pages/TimeSheet/TimeSheet";
 import ApproverTimeSheet from "./pages/ApproverTimeSheet/ApproverTimesheet";
@@ -156,6 +157,14 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoutes>
               <TaskAssignment/>
+            </ProtectedRoutes>
+          }
+        />
+
+        <Route path="/SelfAssignment"
+          element={
+            <ProtectedRoutes>
+              <SelfAssignment/>
             </ProtectedRoutes>
           }
         />

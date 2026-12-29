@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { exportCopy, exportCSV, exportExcel, exportPDF } from "../../utils/exportUtils";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
+import { useLocation } from "react-router-dom";
 import CommonDataTable, { type ColumnDef } from "../../components/Table/CommonDataTable";
 import { Modal, cls, inputCls } from "../../components/TaskAssignment/taskUi";
 import { fetchInstitutionList, type InstitutionData } from "../../api/loginApiServices";
@@ -18,7 +19,8 @@ type Group = Omit<MappingRow, "STAFF_ID"> & { staff: string[] };
 type Form = { projectId: number; moduleId: number; staff: string[]; editing: boolean };
 
 const DomainTaskMapping: React.FC = () => {
-  const path = "project";
+  const location = useLocation();
+  const path = location.pathname.replace("/", "");
   const [instId, setInstId] = useState(() => Number(sessionStorage.getItem("inst_id") || 1));
   const [insts, setInsts] = useState<InstitutionData[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);

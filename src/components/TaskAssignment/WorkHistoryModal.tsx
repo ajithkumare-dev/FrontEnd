@@ -113,7 +113,7 @@ const WorkHistoryModal: React.FC<Props> = ({
             <div className="break-words">
               <span className="text-gray-500">Task : </span>
               <b>{taskTitle}</b>
-              <span className="ml-2 text-xs text-gray-500">(Task {taskId})</span>
+              {/* <span className="ml-2 text-xs text-gray-500">(Task {taskId})</span> */}
             </div>
           </div>
 
