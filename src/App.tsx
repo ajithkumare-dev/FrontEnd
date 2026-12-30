@@ -23,6 +23,8 @@ import DomainTaskMapping from "./pages/DomainTaskMapping/DomainTaskMapping";
 import TaskDashboard from "./pages/TaskDashboard/TaskDashboard";
 import AssignedTaskEntry_old from "./pages/AssignedTask/AssignedTaskEntry_old";
 
+import Domain from "./pages/Domain/Domain";
+
 /* ================= USER SESSION INIT ================= */
 const initializeUserFromSession = (): boolean => {
   // const encryptedData = sessionStorage.getItem("UserDetails");
@@ -131,7 +133,13 @@ const AppRoutes: React.FC = () => {
             <Project />
           </ProtectedRoutes> }
       />
-            
+
+       <Route path="/domain" element={
+          <ProtectedRoutes>
+            <Domain />
+          </ProtectedRoutes> }
+      />      
+
       <Route path="/module" element={
           <ProtectedRoutes>
             <Module />
