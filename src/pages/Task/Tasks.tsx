@@ -15,8 +15,6 @@ import {
 } from "../../api/TaskApiServices";
 import { getPrjmodule } from "../../api/ModuleApiService";
 import { fetchInstitutionList, type InstitutionData } from "../../api/loginApiServices";
-import { fetchMappingStaff } from "../../api/DomainTaskMappingApiService";
-import { type StaffDetailsRow } from "../../api/TransactionApiService";
 
 // ─── Shared look & feel and Modal (same as Project page) ───
 
@@ -54,15 +52,6 @@ const cls = {
     "flex flex-wrap items-center justify-end gap-2 flex-col-reverse sm:flex-row [&>button]:max-sm:w-full",
 };
 
-// const badgeBase =
-//   "inline-flex items-center justify-center min-w-[95px] px-3 py-1.5 rounded-full text-[13px] font-semibold border";
-// const badge = {
-//   green: `${badgeBase} bg-[#e8f7ee] text-[#166534] border-[#b7e4c7]`,
-//   yellow: `${badgeBase} bg-[#fff7d6] text-[#9a6700] border-[#f3d98b]`,
-//   red: `${badgeBase} bg-[#fdecec] text-[#b42318] border-[#f5b5b0]`,
-//   gray: `${badgeBase} bg-gray-100 text-gray-700 border-gray-300`,
-// };
-
 const badgeBase = "text-[13px] font-semibold";
 const badge = {
   green: `${badgeBase} text-[#166534]`,
@@ -82,34 +71,63 @@ const Modal: React.FC<{
   children: React.ReactNode;
 }> = ({ title, onClose, small, elevated, dismissOnBackdrop = true, children }) => {
   const ref = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);   
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    const token = {};
-    modalStack.push(token);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && modalStack[modalStack.length - 1] === token) {
-        e.stopPropagation();
-        onCloseRef.current();
+  const token = {};
+  modalStack.push(token);
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && modalStack[modalStack.length - 1] === token) {
+      e.stopPropagation();
+      onCloseRef.current();
+    }
+  };
+  document.addEventListener("keydown", onKey);
+
+  // Stop the wheel from scrolling the page behind the modal
+  const overlay = overlayRef.current!;
+  const onWheel = (e: WheelEvent) => {
+    if (e.ctrlKey) return; // keep browser zoom working
+
+    // allow scrolling inside the modal (form body, textarea) while it can still move
+    let el = e.target as HTMLElement | null;
+    while (el && el !== overlay) {
+      const { overflowY } = getComputedStyle(el);
+      if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight) {
+        const canUp = e.deltaY < 0 && el.scrollTop > 0;
+        const canDown = e.deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+        if (canUp || canDown) return;
       }
-    };
-    document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const prevFocus = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      const i = modalStack.indexOf(token);
-      if (i >= 0) modalStack.splice(i, 1);
-      document.body.style.overflow = prevOverflow;
-      prevFocus?.focus?.();
-    };
-  }, []);
+      el = el.parentElement;
+    }
+    e.preventDefault();
+  };
+  overlay.addEventListener("wheel", onWheel, { passive: false });
+
+  const prevBodyOverflow = document.body.style.overflow;
+  const prevHtmlOverflow = document.documentElement.style.overflow;
+  document.body.style.overflow = "hidden";
+  document.documentElement.style.overflow = "hidden";
+
+  const prevFocus = document.activeElement as HTMLElement | null;
+  ref.current?.focus();
+
+  return () => {
+    document.removeEventListener("keydown", onKey);
+    overlay.removeEventListener("wheel", onWheel);
+    const i = modalStack.indexOf(token);
+    if (i >= 0) modalStack.splice(i, 1);
+    document.body.style.overflow = prevBodyOverflow;
+    document.documentElement.style.overflow = prevHtmlOverflow;
+    prevFocus?.focus?.();
+  };
+}, []);
 
   return (
     <div
+      ref={overlayRef}   
       className={`fixed inset-0 ${elevated ? "z-[9001]" : "z-[9000]"} flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[3px] p-0 sm:p-4`}
       onClick={dismissOnBackdrop ? onClose : undefined}
     >
@@ -158,7 +176,6 @@ const emptyForm = (instId: number) => ({
   TASK_TITLE: "",
   TASK_DESCRIPTION: "",
   PRIORITY: "Medium" as TaskPriority,
-  APPROVER_BY: "",
   DEADLINE_DATE: "",
 });
 
@@ -237,9 +254,7 @@ const Tasks: React.FC = () => {
   const [moduleNames, setModuleNames] = useState<Record<string, string>>({});
   const [modalModules, setModalModules] = useState<ModuleOption[]>([]);
   const [formData, setFormData] = useState(emptyForm(selectedinstId));
-  const [staffList, setStaffList] = useState<StaffDetailsRow[]>([]);
-  const [approverTerm, setApproverTerm] = useState("");
-  
+
   // table
   const [tableSearch, setTableSearch] = useState("");
   const [entriesPerPage, setEntriesPerPage] = useState(25);
@@ -355,23 +370,6 @@ const Tasks: React.FC = () => {
     sessionStorage.setItem("inst_id", String(instId));
   };
 
-  useEffect(() => {
-    setStaffList([]);
-    if (!selectedinstId) return;
-    let ignore = false;
-    fetchMappingStaff({ INST_ID: selectedinstId, DIV_ID: DEFAULT_DIV_ID })
-      .then((data) => { if (!ignore) setStaffList(data); })
-      .catch(() => toast.error("Could not load employees"));
-    return () => { ignore = true; };
-  }, [selectedinstId]);
-
-  const approver = staffList.find((s) => s.Staff_Id === formData.APPROVER_BY);
-  const approverMatches = staffList.filter((s) =>
-    `${s.Staff_Name} ${s.Staff_Id} ${s.DESIG_NAME ?? ""}`
-      .toLowerCase()
-      .includes(approverTerm.trim().toLowerCase()),
-  );
-
   // ─── Search / Sort / Pagination ───
 
   const filteredTasks = useMemo(() => {
@@ -384,7 +382,6 @@ const Tasks: React.FC = () => {
             t.TASK_ID,
             t.TASK_TITLE,
             t.TASK_DESCRIPTION,
-            t.APPROVER_BY,
             t.PRIORITY,
             getProjectName(t.PROJECT_ID),
             getModuleName(t.PROJECT_ID, t.MODULE_ID),
@@ -479,7 +476,6 @@ const Tasks: React.FC = () => {
     Title: t.TASK_TITLE,
     Description: t.TASK_DESCRIPTION || "-",
     Priority: t.PRIORITY,
-    Approver: t.APPROVER_BY || "-",
     Deadline: fmtDate(t.DEADLINE_DATE),
   }));
 
@@ -520,7 +516,6 @@ const Tasks: React.FC = () => {
       TASK_TITLE: task.TASK_TITLE,
       TASK_DESCRIPTION: task.TASK_DESCRIPTION || "",
       PRIORITY: task.PRIORITY,
-      APPROVER_BY: task.APPROVER_BY,
       DEADLINE_DATE: toDateOnly(task.DEADLINE_DATE),
     });
     setIsModalOpen(true);
@@ -530,7 +525,6 @@ const Tasks: React.FC = () => {
     setIsModalOpen(false);
     setEditingTask(null);
     setFormData(emptyForm(selectedinstId));
-    setApproverTerm("");
   };
 
   const handleChange = (
@@ -551,7 +545,6 @@ const Tasks: React.FC = () => {
     if (formData.MODULE_ID <= 0) return toast.error("Job is required");
     if (formData.TASK_ID <= 0) return toast.error("Task ID is required");
     if (!formData.TASK_TITLE.trim()) return toast.error("Task title is required");
-    if (!formData.APPROVER_BY.trim()) return toast.error("Approver is required");
     if (!formData.DEADLINE_DATE) return toast.error("Deadline is required");
 
     const description = formData.TASK_DESCRIPTION.trim();
@@ -559,7 +552,6 @@ const Tasks: React.FC = () => {
       ...formData,
       TASK_TITLE: formData.TASK_TITLE.trim(),
       TASK_DESCRIPTION: description || undefined,
-      APPROVER_BY: formData.APPROVER_BY.trim(),
     };
 
     setSaving(true);
@@ -613,8 +605,8 @@ const Tasks: React.FC = () => {
     value && toDateOnly(value) < today ? "text-red-600 font-semibold" : "";
 
   const taskCols: ColumnDef<TaskResponse>[] = [
-     { label: "Task ID", key: "TASK_ID", sortable: true, priority: 1 },
-     {
+    { label: "Task ID", key: "TASK_ID", sortable: true, priority: 1 },
+    {
       label: "Domain",
       key: "PROJECT_ID",
       sortable: true,
@@ -646,7 +638,6 @@ const Tasks: React.FC = () => {
       ),
     },
     { label: "Priority", key: "PRIORITY", sortable: true, priority: 3, render: (t) => priorityBadge(t.PRIORITY) },
-    
     {
       label: "Deadline",
       key: "DEADLINE_DATE",
@@ -656,12 +647,11 @@ const Tasks: React.FC = () => {
         <span className={`whitespace-nowrap ${deadlineClass(t.DEADLINE_DATE)}`}>{fmtDate(t.DEADLINE_DATE)}</span>
       ),
     },
-    { label: "Approver", key: "APPROVER_BY", sortable: true, priority: 8, render: (t) => t.APPROVER_BY || "-" },
     {
       label: "Actions",
       key: "action",
       sortable: false,
-      priority: 9,
+      priority: 8,
       align: "center",
       render: (t) => (
         <div className="flex justify-center gap-1.5">
@@ -875,48 +865,6 @@ const Tasks: React.FC = () => {
                 <span className={cls.label}>Deadline *</span>
                 <input type="date" name="DEADLINE_DATE" value={formData.DEADLINE_DATE} onChange={handleChange} className={cls.input} required />
               </label>
-            </div>
-
-            {/* <label className={cls.field}>
-              <span className={cls.label}>Approver (PM / Team Leader) *</span>
-              <input type="text" name="APPROVER_BY" maxLength={20} value={formData.APPROVER_BY} onChange={handleChange} className={cls.input} required />
-            </label> */}
-
-            <div className={cls.field}>
-              <span className={cls.label}>Approver (PM / Team Leader) *</span>
-              <input
-                type="text"
-                aria-label="Search approver"
-                placeholder="Search name, id or designation"
-                value={approverTerm}
-                onChange={(e) => setApproverTerm(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-                className={cls.input}
-              />
-              <ul className="max-h-48 overflow-y-auto rounded-md border border-gray-300">
-                {approverMatches.length === 0 && (
-                  <li className="px-3 py-2 text-sm text-gray-500">No employees found</li>
-                )}
-                {approverMatches.slice(0, 100).map((s) => (
-                  <li key={s.Staff_Id} className="border-b border-gray-100">
-                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-[#e6f1fe]">
-                      <input
-                        type="radio"
-                        name="approver"
-                        checked={formData.APPROVER_BY === s.Staff_Id}
-                        onChange={() => setFormData((prev) => ({ ...prev, APPROVER_BY: s.Staff_Id }))}
-                      />
-                      <span className="text-sm">
-                        <span className="block font-medium">{s.Staff_Name} ({s.Staff_Id})</span>
-                        <span className="block text-xs text-gray-500">{s.DESIG_NAME}</span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              <span className="text-xs text-gray-500">
-                Selected: {approver ? `${approver.Staff_Name} (${approver.Staff_Id})` : formData.APPROVER_BY || "None"}
-              </span>
             </div>
 
             <div className={`${cls.modalActions} border-t border-[#e3e6ea] pt-3`}>

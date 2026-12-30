@@ -114,6 +114,13 @@ const avgProgress = (a: AssignmentSummary) =>
     ? a.employees.reduce((s, e) => s + (Number(e.COMPLETION_PERCENT) || 0), 0) / a.employees.length
     : 0;
 
+const allocationLabel = (a: AssignmentSummary) => {
+  const by = (a.TASK_ASSIGNED_BY ?? "").trim().toLowerCase();
+  return a.employees.every((e) => (e.EMP_ID ?? "").trim().toLowerCase() === by)
+    ? "Self assigned"
+    : "Approver assigned";
+};
+
 const FilterSelect: React.FC<{
   label: string;
   value: number | string;
@@ -368,6 +375,7 @@ const TaskAssignment: React.FC = () => {
         moduleLabel(a.PROJECT_ID, a.MODULE_ID),
         a.TASK_TITLE,
         a.TASK_ASSIGNED_BY,
+        allocationLabel(a),
         fmt(a.ASSIGNED_DATE),
         ...a.employees.map((e) => `${empLabel(e.EMP_ID)} ${statusLabel(e.TASK_STATUS)}`),
       ]
@@ -395,6 +403,8 @@ const TaskAssignment: React.FC = () => {
           return toDateInput(a.ASSIGNED_DATE);
         case "progress":
           return avgProgress(a);
+        case "allocation":
+          return allocationLabel(a);
         default:
           return String((a as any)[key] ?? "");
       }
@@ -459,6 +469,7 @@ const TaskAssignment: React.FC = () => {
     Module: moduleLabel(a.PROJECT_ID, a.MODULE_ID),
     Task: a.TASK_TITLE || "-",
     "Assigned By": a.TASK_ASSIGNED_BY || "-",
+    Allocation: allocationLabel(a),
     "Assigned Date": fmt(a.ASSIGNED_DATE),
     Employees: a.employees
       .map((e) => `${empLabel(e.EMP_ID)} - ${statusLabel(e.TASK_STATUS)}`)
@@ -784,7 +795,7 @@ const TaskAssignment: React.FC = () => {
       priority: 5,
       render: (a) => moduleLabel(a.PROJECT_ID, a.MODULE_ID),
     },
-    { label: "Task ID", key: "TASK_ID", sortable: true, priority: 8 },
+    // { label: "Task ID", key: "TASK_ID", sortable: true, priority: 8 },
     {
       label: "Task",
       key: "TASK_TITLE",
@@ -803,6 +814,21 @@ const TaskAssignment: React.FC = () => {
       sortable: true,
       priority: 7,
       render: (a) => a.TASK_ASSIGNED_BY || "-",
+    },
+    {
+      label: "Allocation",
+      key: "allocation",
+      sortable: true,
+      priority: 7,
+      render: (a) => (
+        <span
+          className={`whitespace-nowrap font-semibold ${
+            allocationLabel(a) === "Self assigned" ? "text-[#1d4ed8]" : "text-gray-700"
+          }`}
+        >
+          {allocationLabel(a)}
+        </span>
+      ),
     },
     {
       label: "Employees",

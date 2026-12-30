@@ -20,6 +20,7 @@ import TimeSheet from "./pages/TimeSheet/TimeSheet";
 import ApproverTimeSheet from "./pages/ApproverTimeSheet/ApproverTimesheet";
 import TaskApprover from "./pages/ApproverTask/TaskApprover";
 import DomainTaskMapping from "./pages/DomainTaskMapping/DomainTaskMapping";
+import TaskDashboard from "./pages/TaskDashboard/TaskDashboard";
 import AssignedTaskEntry_old from "./pages/AssignedTask/AssignedTaskEntry_old";
 
 /* ================= USER SESSION INIT ================= */
@@ -113,105 +114,87 @@ const AppRoutes: React.FC = () => {
 
   return (
     <Routes>
-      {/* Public route */}
       {/* <Route path="/" element={<MainPG />} /> */}
       <Route path="/" element={<Login />} />
 
       {/* Protected / layout routes */}
       <Route element={<Layout />}>
-        {/* add pages here */}
 
-        <Route path="/project"
-          element={
-            <ProtectedRoutes>
-              <Project />
-            </ProtectedRoutes>
-          }
-        />
+      <Route path="/Dashboard" element={
+          <ProtectedRoutes>
+            <TaskDashboard />
+          </ProtectedRoutes> }
+      />
+
+      <Route path="/project" element={
+          <ProtectedRoutes>
+            <Project />
+          </ProtectedRoutes> }
+      />
             
-        <Route path="/module"
-          element={
-            <ProtectedRoutes>
-              <Module />
-            </ProtectedRoutes>
-          }
-        />
+      <Route path="/module" element={
+          <ProtectedRoutes>
+            <Module />
+          </ProtectedRoutes> }
+      />
 
-        <Route path="/Tasks"
-          element={
-            <ProtectedRoutes>
-              <Tasks />
-            </ProtectedRoutes>
-          }
-        /> 
-              
-        <Route path="/TaskApprove"
-          element={
-            <ProtectedRoutes>
-              <TaskApprover />
-            </ProtectedRoutes>
-          }
-        /> 
+      <Route path="/Tasks" element={
+          <ProtectedRoutes>
+            <Tasks />
+          </ProtectedRoutes> }
+      /> 
+            
+      <Route path="/TaskApprove" element={
+          <ProtectedRoutes>
+            <TaskApprover />
+          </ProtectedRoutes> }
+      /> 
 
-        <Route path="/TaskAssignment"
-          element={
-            <ProtectedRoutes>
-              <TaskAssignment/>
-            </ProtectedRoutes>
-          }
-        />
+      <Route path="/TaskAssignment" element={
+          <ProtectedRoutes>
+            <TaskAssignment/>
+          </ProtectedRoutes> }
+      />
 
-        <Route path="/SelfAssignment"
-          element={
-            <ProtectedRoutes>
-              <SelfAssignment/>
-            </ProtectedRoutes>
-          }
-        />
+      <Route path="/SelfAssignment" element={
+          <ProtectedRoutes>
+            <SelfAssignment/>
+          </ProtectedRoutes> }
+      />
 
-        <Route path="/TaskAssignedEntry"
-          element={
-            <ProtectedRoutes>
-              <AssignedTaskEntry/>
-            </ProtectedRoutes>
-          }
-        />
+      <Route path="/TaskAssignedEntry" element={
+          <ProtectedRoutes>
+            <AssignedTaskEntry/>
+          </ProtectedRoutes> }
+      />
 
-        <Route path="/TaskAssignedEntry_old"
-          element={
-            <ProtectedRoutes>
-              <AssignedTaskEntry_old/>
-            </ProtectedRoutes>
-          }
-        />
+      <Route path="/TaskAssignedEntry_old" element={
+          <ProtectedRoutes>
+            <AssignedTaskEntry_old/>
+          </ProtectedRoutes> }
+      />
 
-        <Route path="/Timesheet"
-          element={
-            <ProtectedRoutes>
-              <TimeSheet />
-            </ProtectedRoutes>
-          }
-        />
-        <Route path="/ApproverTimeSheet"
-          element={
-            <ProtectedRoutes>
-              <ApproverTimeSheet />
-            </ProtectedRoutes>
-          }
-        />
+      <Route path="/Timesheet" element={
+          <ProtectedRoutes>
+            <TimeSheet />
+          </ProtectedRoutes> }
+      />
+      
+      <Route path="/ApproverTimeSheet" element={
+          <ProtectedRoutes>
+            <ApproverTimeSheet />
+          </ProtectedRoutes> }
+      />
 
-        <Route path="/DomainTaskMapping"
-          element={
-            <ProtectedRoutes>
-              <DomainTaskMapping />
-            </ProtectedRoutes>
-          }
-        />
-        
- 
-        <Route path="notauthorized" element={<NotAuthorized />} />
-        <Route path="/home" element={<Home />} />
-      </Route>
+      <Route path="/DomainTaskMapping" element={
+          <ProtectedRoutes>
+            <DomainTaskMapping />
+          </ProtectedRoutes> }
+      />
+
+      <Route path="notauthorized" element={<NotAuthorized />} />
+      <Route path="/home" element={<Home />} />
+    </Route>
     </Routes>
   );
 };

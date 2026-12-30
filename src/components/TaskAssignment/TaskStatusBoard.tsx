@@ -77,8 +77,9 @@ interface Filters {
   moduleId: string;
   taskId: string;
   empId: string;
+  allocation: "" | "S" | "A"; // S = self, A = approver
 }
-const emptyFilters: Filters = { fromDate: "", toDate: "", projectId: "", moduleId: "", taskId: "", empId: "" };
+const emptyFilters: Filters = { fromDate: "", toDate: "", projectId: "", moduleId: "", taskId: "", empId: "",allocation: "" };
 
 interface ModuleOption {
   MODULE_ID: number;
@@ -90,6 +91,8 @@ const TASK_ID_DEBOUNCE_MS = 400;
 const rowKey = (r: TaskStatusBoardRow) => `${r.PROJECT_ID}-${r.MODULE_ID}-${r.TASK_ID}-${r.EMP_ID}`;
 const fmt = (s?: string) => (s ? s.slice(0, 10).split("-").reverse().join("-") : "");
 
+const isSelf = (r: TaskStatusBoardRow) =>
+  (r.TASK_ASSIGNED_BY ?? "").trim().toLowerCase() === (r.EMP_ID ?? "").trim().toLowerCase();
 // ─── Component ──────────────────────────────────────────────────────────────────
 
 interface Props {
@@ -214,14 +217,19 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
 
   // ─── Derived data ───────────────────────────────────────────────────────────
 
+  const scoped = useMemo(
+    () => rows.filter((r) => !filters.allocation || isSelf(r) === (filters.allocation === "S")),
+    [rows, filters.allocation],
+  );
+
   const counts = useMemo(() => {
     const c: Record<BoardStatus, number> = { P: 0, I: 0, C: 0 };
-    rows.forEach((r) => (c[r.WORK_STATUS] = (c[r.WORK_STATUS] ?? 0) + 1));
+    scoped.forEach((r) => (c[r.WORK_STATUS] = (c[r.WORK_STATUS] ?? 0) + 1));
     return c;
-  }, [rows]);
+  }, [scoped]);
 
   // only the rows of the selected status card
-  const visible = useMemo(() => rows.filter((r) => r.WORK_STATUS === active), [rows, active]);
+  const visible = useMemo(() => scoped.filter((r) => r.WORK_STATUS === active), [scoped, active]);
 
   useEffect(() => {
     const keys = new Set(visible.map(rowKey));
@@ -405,6 +413,15 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
             <label className={label}>Assigned to</label>
             <input type="date" className={input} value={filters.toDate} min={filters.fromDate || undefined}
               onChange={(e) => set({ toDate: e.target.value })} />
+          </div>
+          <div>
+            <label className={label}>Allocation</label>
+            <select className={input} value={filters.allocation}
+              onChange={(e) => set({ allocation: e.target.value as Filters["allocation"] })}>
+              <option value="">All</option>
+              <option value="A">Approver assigned</option>
+              <option value="S">Self assigned</option>
+            </select>
           </div>
           <div className="col-span-2 md:col-span-4 lg:col-span-1">
             <button

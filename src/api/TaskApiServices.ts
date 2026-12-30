@@ -31,7 +31,6 @@ export type InsertTaskRequest = {
   TASK_TITLE: string;
   TASK_DESCRIPTION?: string;
   PRIORITY?: TaskPriority; // defaults to "Medium" in the stored procedure
-  APPROVER_BY: string; // PM / Team Leader user id
   DEADLINE_DATE: string; // yyyy-MM-dd
   USER_ID: string;
 };
@@ -48,7 +47,6 @@ export type UpdateTaskRequest = {
   // Set true to explicitly clear TASK_DESCRIPTION to NULL.
   ClearDescription?: boolean;
   PRIORITY?: TaskPriority;
-  APPROVER_BY?: string;
   DEADLINE_DATE?: string; // yyyy-MM-dd
   UPDATED_USER_ID: string;
 };
@@ -67,7 +65,6 @@ export type GetTaskListRequest = {
   PROJECT_ID?: number;
   MODULE_ID?: number;
   PRIORITY?: TaskPriority;
-  APPROVER_BY?: string;
   DEADLINE_FROM?: string; // yyyy-MM-dd
   DEADLINE_TO?: string; // yyyy-MM-dd
 };
@@ -81,7 +78,6 @@ export interface TaskResponse {
   TASK_TITLE: string;
   TASK_DESCRIPTION?: string;
   PRIORITY: TaskPriority;
-  APPROVER_BY: string;
   DEADLINE_DATE: string;
   ENTRY_DATE: string;
   USER_ID: string;

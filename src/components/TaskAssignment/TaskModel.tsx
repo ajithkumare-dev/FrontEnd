@@ -35,14 +35,12 @@ const TaskModal: React.FC<Props> = ({
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<TaskPriority>("Medium");
   const [deadline, setDeadline] = useState("");
-  const [approver, setApprover] = useState("");
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!title.trim()) return toast.error("Task title is required");
-    if (!approver.trim()) return toast.error("Approver is required");
     if (!deadline) return toast.error("Deadline is required");
 
     const oldIds = new Set(existingTasks.map((t) => t.TASK_ID));
@@ -59,7 +57,6 @@ const TaskModal: React.FC<Props> = ({
         TASK_TITLE: title.trim(),
         TASK_DESCRIPTION: description.trim() || undefined,
         PRIORITY: priority,
-        APPROVER_BY: approver.trim(),
         DEADLINE_DATE: deadline,
         USER_ID: sessionStorage.getItem("StaffId") ?? "",
       });
@@ -115,11 +112,6 @@ const TaskModal: React.FC<Props> = ({
             <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className={cls.input} />
           </label>
         </div>
-
-        <label className={cls.field}>
-          <span className={cls.label}>Approver (PM / Team Leader) *</span>
-          <input type="text" maxLength={20} value={approver} onChange={(e) => setApprover(e.target.value)} className={cls.input} />
-        </label>
 
         <div className={`${cls.modalActions} border-t border-[#e3e6ea] pt-3`}>
           <button type="button" onClick={onClose} disabled={saving} className={cls.btnCancel}>Cancel</button>
