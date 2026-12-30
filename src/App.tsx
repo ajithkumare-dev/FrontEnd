@@ -24,6 +24,7 @@ import TaskDashboard from "./pages/TaskDashboard/TaskDashboard";
 import AssignedTaskEntry_old from "./pages/AssignedTask/AssignedTaskEntry_old";
 
 import Domain from "./pages/Domain/Domain";
+import Job from "./pages/Job/Job";
 
 /* ================= USER SESSION INIT ================= */
 const initializeUserFromSession = (): boolean => {
@@ -134,11 +135,17 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoutes> }
       />
 
-       <Route path="/domain" element={
+      <Route path="/domain" element={
           <ProtectedRoutes>
             <Domain />
           </ProtectedRoutes> }
       />      
+      
+      <Route path="/job" element={
+          <ProtectedRoutes>
+            <Job />
+          </ProtectedRoutes> }
+      />   
 
       <Route path="/module" element={
           <ProtectedRoutes>
