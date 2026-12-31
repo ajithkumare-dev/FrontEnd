@@ -4,7 +4,7 @@ import { ChevronDown, Pencil, Plus, Trash2, Search, X } from "lucide-react";
 import { toast } from "react-toastify";
 import CommonDataTable, { type ColumnDef } from "../../components/Table/CommonDataTable";
 import { exportCopy, exportCSV, exportExcel, exportPDF } from "../../utils/exportUtils";
-import { fetchProjectList, type ProjectItem } from "../../api/ProjectApiService";
+import { fetchDomainList, type DomainItem } from "../../api/DomainApiService";
 import {
   getTaskList,
   insertTask,
@@ -13,10 +13,10 @@ import {
   type TaskResponse,
   type TaskPriority,
 } from "../../api/TaskApiServices";
-import { getPrjmodule } from "../../api/ModuleApiService";
+import { getJobByDomain, type JobResponse } from "../../api/JobApiService";
 import { fetchInstitutionList, type InstitutionData } from "../../api/loginApiServices";
 
-// ─── Shared look & feel and Modal (same as Project page) ───
+// ─── Shared look & feel and Modal (same as Domain page) ───
 
 const btnBase =
   "inline-flex items-center justify-center h-[34px] min-w-[120px] px-3.5 rounded-md text-sm font-medium whitespace-nowrap " +
@@ -71,63 +71,63 @@ const Modal: React.FC<{
   children: React.ReactNode;
 }> = ({ title, onClose, small, elevated, dismissOnBackdrop = true, children }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);   
+  const overlayRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
-  const token = {};
-  modalStack.push(token);
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && modalStack[modalStack.length - 1] === token) {
-      e.stopPropagation();
-      onCloseRef.current();
-    }
-  };
-  document.addEventListener("keydown", onKey);
-
-  // Stop the wheel from scrolling the page behind the modal
-  const overlay = overlayRef.current!;
-  const onWheel = (e: WheelEvent) => {
-    if (e.ctrlKey) return; // keep browser zoom working
-
-    // allow scrolling inside the modal (form body, textarea) while it can still move
-    let el = e.target as HTMLElement | null;
-    while (el && el !== overlay) {
-      const { overflowY } = getComputedStyle(el);
-      if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight) {
-        const canUp = e.deltaY < 0 && el.scrollTop > 0;
-        const canDown = e.deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1;
-        if (canUp || canDown) return;
+    const token = {};
+    modalStack.push(token);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && modalStack[modalStack.length - 1] === token) {
+        e.stopPropagation();
+        onCloseRef.current();
       }
-      el = el.parentElement;
-    }
-    e.preventDefault();
-  };
-  overlay.addEventListener("wheel", onWheel, { passive: false });
+    };
+    document.addEventListener("keydown", onKey);
 
-  const prevBodyOverflow = document.body.style.overflow;
-  const prevHtmlOverflow = document.documentElement.style.overflow;
-  document.body.style.overflow = "hidden";
-  document.documentElement.style.overflow = "hidden";
+    // Stop the wheel from scrolling the page behind the modal
+    const overlay = overlayRef.current!;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // keep browser zoom working
 
-  const prevFocus = document.activeElement as HTMLElement | null;
-  ref.current?.focus();
+      // allow scrolling inside the modal (form body, textarea) while it can still move
+      let el = e.target as HTMLElement | null;
+      while (el && el !== overlay) {
+        const { overflowY } = getComputedStyle(el);
+        if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight) {
+          const canUp = e.deltaY < 0 && el.scrollTop > 0;
+          const canDown = e.deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+          if (canUp || canDown) return;
+        }
+        el = el.parentElement;
+      }
+      e.preventDefault();
+    };
+    overlay.addEventListener("wheel", onWheel, { passive: false });
 
-  return () => {
-    document.removeEventListener("keydown", onKey);
-    overlay.removeEventListener("wheel", onWheel);
-    const i = modalStack.indexOf(token);
-    if (i >= 0) modalStack.splice(i, 1);
-    document.body.style.overflow = prevBodyOverflow;
-    document.documentElement.style.overflow = prevHtmlOverflow;
-    prevFocus?.focus?.();
-  };
-}, []);
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    const prevFocus = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      overlay.removeEventListener("wheel", onWheel);
+      const i = modalStack.indexOf(token);
+      if (i >= 0) modalStack.splice(i, 1);
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      prevFocus?.focus?.();
+    };
+  }, []);
 
   return (
     <div
-      ref={overlayRef}   
+      ref={overlayRef}
       className={`fixed inset-0 ${elevated ? "z-[9001]" : "z-[9000]"} flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[3px] p-0 sm:p-4`}
       onClick={dismissOnBackdrop ? onClose : undefined}
     >
@@ -162,16 +162,11 @@ const Modal: React.FC<{
 const CURRENT_USER_ID = sessionStorage.getItem("StaffId") ?? "";
 const DEFAULT_DIV_ID = 1;
 
-interface ModuleOption {
-  MODULE_ID: number;
-  MODULE_NAME: string;
-}
-
 const emptyForm = (instId: number) => ({
   INST_ID: instId,
   DIV_ID: DEFAULT_DIV_ID,
-  PROJECT_ID: 0,
-  MODULE_ID: 0,
+  DOMAIN_ID: 0,
+  JOB_ID: 0,
   TASK_ID: 0,
   TASK_TITLE: "",
   TASK_DESCRIPTION: "",
@@ -185,26 +180,9 @@ const fmtDate = (value?: string | null) =>
 
 const PRIORITY_RANK: Record<string, number> = { Low: 1, Medium: 2, High: 3 };
 
-// Accepts a plain array or an envelope such as { Records: [...] } / { data: [...] }.
-const toArray = (res: any): any[] => {
-  if (Array.isArray(res)) return res;
-  const inner = res?.Records ?? res?.records ?? res?.data ?? res?.Data;
-  return Array.isArray(inner) ? inner : [];
-};
-
-// Never throws, so a failed call only leaves "Module <id>" instead of a name.
-const fetchModules = async (instId: number, projectId: number): Promise<ModuleOption[]> => {
-  try {
-    const res = await getPrjmodule({ INST_ID: instId, DIV_ID: DEFAULT_DIV_ID, PROJECT_ID: projectId });
-    return toArray(res).map((m: any) => ({
-      MODULE_ID: Number(m.MODULE_ID),
-      MODULE_NAME: m.MODULE_NAME ?? m.MODULE_DESC ?? String(m.MODULE_ID),
-    }));
-  } catch (error) {
-    console.error("getPrjModules failed", error);
-    return [];
-  }
-};
+// getJobByDomain returns [] on failure, so the grid falls back to "Job <id>"
+const fetchJobs = (instId: number, domainId: number) =>
+  getJobByDomain({ INST_ID: instId, DIV_ID: DEFAULT_DIV_ID, DOMAIN_ID: domainId });
 
 const priorityBadge = (priority: string) => {
   const tone =
@@ -212,7 +190,7 @@ const priorityBadge = (priority: string) => {
   return <span className={tone}>{priority}</span>;
 };
 
-// Toolbar dropdown in the same style as the Project page
+// Toolbar dropdown in the same style as the Domain page
 const FilterSelect: React.FC<{
   label: string;
   value: number | string;
@@ -242,17 +220,17 @@ const Tasks: React.FC = () => {
     const saved = sessionStorage.getItem("inst_id");
     return saved ? Number(saved) : 1;
   });
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [domains, setDomains] = useState<DomainItem[]>([]);
   const [tasks, setTasks] = useState<TaskResponse[]>([]);
-  const [filterProjectId, setFilterProjectId] = useState(0); // 0 = all projects
+  const [filterDomainId, setFilterDomainId] = useState(0); // 0 = all domains
   const [priorityFilter, setPriorityFilter] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskResponse | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<TaskResponse | null>(null);
-  const [moduleNames, setModuleNames] = useState<Record<string, string>>({});
-  const [modalModules, setModalModules] = useState<ModuleOption[]>([]);
+  const [jobNames, setJobNames] = useState<Record<string, string>>({});
+  const [modalJobs, setModalJobs] = useState<JobResponse[]>([]);
   const [formData, setFormData] = useState(emptyForm(selectedinstId));
 
   // table
@@ -272,10 +250,10 @@ const Tasks: React.FC = () => {
   const location = useLocation();
   const path = location.pathname.replace("/", "");
 
-  const getProjectName = (projectId: number) =>
-    projects.find((p) => p.project_id === projectId)?.project_name ?? `Project ${projectId}`;
-  const getModuleName = (projectId: number, moduleId: number) =>
-    moduleNames[`${projectId}-${moduleId}`] ?? `Module ${moduleId}`;
+  const getDomainName = (domainId: number) =>
+    domains.find((d) => d.domain_id === domainId)?.domain_name ?? `Domain ${domainId}`;
+  const getJobName = (domainId: number, jobId: number) =>
+    jobNames[`${domainId}-${jobId}`] ?? `Job ${jobId}`;
 
   // ─── Loaders ───
 
@@ -298,25 +276,25 @@ const Tasks: React.FC = () => {
     }
   };
 
-  const fetchProjects = async (instId: number) => {
+  const fetchDomains = async (instId: number) => {
     try {
-      setProjects(await fetchProjectList({ inst_id: instId, div_id: DEFAULT_DIV_ID }));
+      setDomains(await fetchDomainList({ inst_id: instId, div_id: DEFAULT_DIV_ID }));
     } catch (error) {
       console.error("Failed to fetch domains:", error);
-      setProjects([]);
+      setDomains([]);
     }
   };
 
-  // One module call per distinct project shown in the grid
-  const resolveModuleNames = async (data: TaskResponse[]) => {
-    const projectIds = [...new Set(data.map((t) => t.PROJECT_ID))];
+  // One job call per distinct domain shown in the grid
+  const resolveJobNames = async (data: TaskResponse[]) => {
+    const domainIds = [...new Set(data.map((t) => t.DOMAIN_ID))];
     const results = await Promise.all(
-      projectIds.map(async (pid) => ({ pid, list: await fetchModules(selectedinstId, pid) })),
+      domainIds.map(async (did) => ({ did, list: await fetchJobs(selectedinstId, did) })),
     );
-    setModuleNames((prev) => {
+    setJobNames((prev) => {
       const next = { ...prev };
-      results.forEach(({ pid, list }) =>
-        list.forEach((m) => (next[`${pid}-${m.MODULE_ID}`] = m.MODULE_NAME)),
+      results.forEach(({ did, list }) =>
+        list.forEach((j) => (next[`${did}-${j.JOB_ID}`] = j.JOB_NAME)),
       );
       return next;
     });
@@ -328,10 +306,10 @@ const Tasks: React.FC = () => {
       const data = await getTaskList({
         INST_ID: selectedinstId,
         DIV_ID: DEFAULT_DIV_ID,
-        PROJECT_ID: filterProjectId > 0 ? filterProjectId : undefined,
+        DOMAIN_ID: filterDomainId > 0 ? filterDomainId : undefined,
       });
       setTasks(data);
-      resolveModuleNames(data);
+      resolveJobNames(data);
     } catch (error) {
       console.error("Failed to fetch tasks", error);
       setTasks([]);
@@ -346,27 +324,28 @@ const Tasks: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedinstId !== 0) fetchProjects(selectedinstId);
-    else setProjects([]);
+    if (selectedinstId !== 0) fetchDomains(selectedinstId);
+    else setDomains([]);
   }, [selectedinstId]);
 
   useEffect(() => {
     if (selectedinstId !== 0) fetchTasks();
     else setTasks([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedinstId, filterProjectId]);
+  }, [selectedinstId, filterDomainId]);
 
-  // Modal module dropdown follows the form's project
+  // Modal job dropdown follows the form's domain
   useEffect(() => {
-    setModalModules([]);
-    if (!formData.PROJECT_ID) return;
-    fetchModules(selectedinstId, formData.PROJECT_ID).then(setModalModules);
-  }, [selectedinstId, formData.PROJECT_ID]);
+    setModalJobs([]);
+    if (!formData.DOMAIN_ID) return;
+    fetchJobs(selectedinstId, formData.DOMAIN_ID).then(setModalJobs);
+  }, [selectedinstId, formData.DOMAIN_ID]);
 
   const handleInstitutionChange = (value: string) => {
     const instId = Number(value);
     setSelectedinstId(instId);
-    setFilterProjectId(0);
+    setFilterDomainId(0);
+    setJobNames({}); // domain/job ids repeat across institutions
     sessionStorage.setItem("inst_id", String(instId));
   };
 
@@ -383,8 +362,8 @@ const Tasks: React.FC = () => {
             t.TASK_TITLE,
             t.TASK_DESCRIPTION,
             t.PRIORITY,
-            getProjectName(t.PROJECT_ID),
-            getModuleName(t.PROJECT_ID, t.MODULE_ID),
+            getDomainName(t.DOMAIN_ID),
+            getJobName(t.DOMAIN_ID, t.JOB_ID),
             fmtDate(t.DEADLINE_DATE),
           ]
             .join(" ")
@@ -392,7 +371,7 @@ const Tasks: React.FC = () => {
             .includes(search)),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, tableSearch, priorityFilter, projects, moduleNames]);
+  }, [tasks, tableSearch, priorityFilter, domains, jobNames]);
 
   const sortedTasks = useMemo(() => {
     const key = sortConfig.key;
@@ -403,10 +382,10 @@ const Tasks: React.FC = () => {
       switch (key) {
         case "TASK_ID":
           return t.TASK_ID;
-        case "PROJECT_ID":
-          return getProjectName(t.PROJECT_ID);
-        case "MODULE_ID":
-          return getModuleName(t.PROJECT_ID, t.MODULE_ID);
+        case "DOMAIN_ID":
+          return getDomainName(t.DOMAIN_ID);
+        case "JOB_ID":
+          return getJobName(t.DOMAIN_ID, t.JOB_ID);
         case "PRIORITY":
           return PRIORITY_RANK[t.PRIORITY] ?? 0;
         case "DEADLINE_DATE":
@@ -423,7 +402,7 @@ const Tasks: React.FC = () => {
       return String(va).localeCompare(String(vb), undefined, { numeric: true }) * direction;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredTasks, sortConfig, projects, moduleNames]);
+  }, [filteredTasks, sortConfig, domains, jobNames]);
 
   const totalEntries = sortedTasks.length;
   const totalPages = Math.ceil(totalEntries / entriesPerPage) || 1;
@@ -434,7 +413,7 @@ const Tasks: React.FC = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [tableSearch, entriesPerPage, selectedinstId, filterProjectId, priorityFilter]);
+  }, [tableSearch, entriesPerPage, selectedinstId, filterDomainId, priorityFilter]);
 
   // expanded rows are tracked by index, so close them when the rows change
   useEffect(() => {
@@ -471,8 +450,8 @@ const Tasks: React.FC = () => {
   // all filtered + sorted rows, not only the current page
   const exportData = sortedTasks.map((t) => ({
     ID: t.TASK_ID,
-    Project: getProjectName(t.PROJECT_ID),
-    Module: getModuleName(t.PROJECT_ID, t.MODULE_ID),
+    Domain: getDomainName(t.DOMAIN_ID),
+    Job: getJobName(t.DOMAIN_ID, t.JOB_ID),
     Title: t.TASK_TITLE,
     Description: t.TASK_DESCRIPTION || "-",
     Priority: t.PRIORITY,
@@ -500,7 +479,7 @@ const Tasks: React.FC = () => {
 
   const handleOpenAdd = () => {
     const nextId = tasks.reduce((max, t) => Math.max(max, t.TASK_ID), 0) + 1;
-    setFormData({ ...emptyForm(selectedinstId), PROJECT_ID: filterProjectId, TASK_ID: nextId });
+    setFormData({ ...emptyForm(selectedinstId), DOMAIN_ID: filterDomainId, TASK_ID: nextId });
     setEditingTask(null);
     setIsModalOpen(true);
   };
@@ -510,8 +489,8 @@ const Tasks: React.FC = () => {
     setFormData({
       INST_ID: selectedinstId,
       DIV_ID: task.DIV_ID,
-      PROJECT_ID: task.PROJECT_ID,
-      MODULE_ID: task.MODULE_ID,
+      DOMAIN_ID: task.DOMAIN_ID,
+      JOB_ID: task.JOB_ID,
       TASK_ID: task.TASK_ID,
       TASK_TITLE: task.TASK_TITLE,
       TASK_DESCRIPTION: task.TASK_DESCRIPTION || "",
@@ -533,16 +512,16 @@ const Tasks: React.FC = () => {
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: ["PROJECT_ID", "MODULE_ID", "TASK_ID"].includes(name) ? Number(value) : value,
-      ...(name === "PROJECT_ID" ? { MODULE_ID: 0 } : {}),
+      [name]: ["DOMAIN_ID", "JOB_ID", "TASK_ID"].includes(name) ? Number(value) : value,
+      ...(name === "DOMAIN_ID" ? { JOB_ID: 0 } : {}),
     }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.PROJECT_ID) return toast.error("Domain is required");
-    if (formData.MODULE_ID <= 0) return toast.error("Job is required");
+    if (!formData.DOMAIN_ID) return toast.error("Domain is required");
+    if (formData.JOB_ID <= 0) return toast.error("Job is required");
     if (formData.TASK_ID <= 0) return toast.error("Task ID is required");
     if (!formData.TASK_TITLE.trim()) return toast.error("Task title is required");
     if (!formData.DEADLINE_DATE) return toast.error("Deadline is required");
@@ -551,7 +530,6 @@ const Tasks: React.FC = () => {
     const payload = {
       ...formData,
       TASK_TITLE: formData.TASK_TITLE.trim(),
-      TASK_DESCRIPTION: description || undefined,
     };
 
     setSaving(true);
@@ -559,13 +537,19 @@ const Tasks: React.FC = () => {
       if (editingTask) {
         await updateTask({
           ...payload,
-          // Emptying a description that had text means "set to NULL"
+          // "" (not undefined) so that emptying the box really clears the text
+          TASK_DESCRIPTION: description,
           ClearDescription: !description && !!editingTask.TASK_DESCRIPTION,
           UPDATED_USER_ID: CURRENT_USER_ID,
         });
         toast.success("Task updated successfully.");
       } else {
-        await insertTask({ ...payload, INST_ID: selectedinstId, USER_ID: CURRENT_USER_ID });
+        await insertTask({
+          ...payload,
+          TASK_DESCRIPTION: description || undefined,
+          INST_ID: selectedinstId,
+          USER_ID: CURRENT_USER_ID,
+        });
         toast.success("Task added successfully.");
       }
       handleCloseModal();
@@ -585,8 +569,8 @@ const Tasks: React.FC = () => {
       await deleteTask({
         INST_ID: task.INST_ID,
         DIV_ID: task.DIV_ID,
-        PROJECT_ID: task.PROJECT_ID,
-        MODULE_ID: task.MODULE_ID,
+        DOMAIN_ID: task.DOMAIN_ID,
+        JOB_ID: task.JOB_ID,
         TASK_ID: task.TASK_ID,
       });
       toast.success("Task deleted successfully.");
@@ -608,17 +592,17 @@ const Tasks: React.FC = () => {
     { label: "Task ID", key: "TASK_ID", sortable: true, priority: 1 },
     {
       label: "Domain",
-      key: "PROJECT_ID",
+      key: "DOMAIN_ID",
       sortable: true,
       priority: 4,
-      render: (t) => <span className="font-semibold text-slate-800">{getProjectName(t.PROJECT_ID)}</span>,
+      render: (t) => <span className="font-semibold text-slate-800">{getDomainName(t.DOMAIN_ID)}</span>,
     },
     {
       label: "Job",
-      key: "MODULE_ID",
+      key: "JOB_ID",
       sortable: true,
       priority: 7,
-      render: (t) => getModuleName(t.PROJECT_ID, t.MODULE_ID),
+      render: (t) => getJobName(t.DOMAIN_ID, t.JOB_ID),
     },
     {
       label: "Title",
@@ -713,7 +697,7 @@ const Tasks: React.FC = () => {
             </div>
           </div>
 
-          {/* ── Filters: Institution / Project / Priority ── */}
+          {/* ── Filters: Institution / Domain / Priority ── */}
           <div className="px-3 sm:px-4 pt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
             <FilterSelect label="Institution" value={selectedinstId} onChange={handleInstitutionChange}>
               <option value={0}>Select Institution</option>
@@ -721,10 +705,10 @@ const Tasks: React.FC = () => {
                 <option key={i.inst_id} value={i.inst_id}>{i.comp_name_display}</option>
               ))}
             </FilterSelect>
-            <FilterSelect label="Domain" value={filterProjectId} onChange={(v) => setFilterProjectId(Number(v))}>
+            <FilterSelect label="Domain" value={filterDomainId} onChange={(v) => setFilterDomainId(Number(v))}>
               <option value={0}>All Domains</option>
-              {projects.map((p) => (
-                <option key={p.project_id} value={p.project_id}>{p.project_name}</option>
+              {domains.map((d) => (
+                <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>
               ))}
             </FilterSelect>
             <FilterSelect label="Priority" value={priorityFilter} onChange={setPriorityFilter}>
@@ -817,10 +801,10 @@ const Tasks: React.FC = () => {
 
             <label className={cls.field}>
               <span className={cls.label}>Domain *</span>
-              <select name="PROJECT_ID" value={formData.PROJECT_ID} onChange={handleChange} className={cls.input} disabled={!!editingTask} required>
+              <select name="DOMAIN_ID" value={formData.DOMAIN_ID} onChange={handleChange} className={cls.input} disabled={!!editingTask} required>
                 <option value={0}>Select Domain</option>
-                {projects.map((p) => (
-                  <option key={p.project_id} value={p.project_id}>{p.project_name}</option>
+                {domains.map((d) => (
+                  <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>
                 ))}
               </select>
             </label>
@@ -828,10 +812,10 @@ const Tasks: React.FC = () => {
             <div className={cls.grid2}>
               <label className={cls.field}>
                 <span className={cls.label}>Job *</span>
-                <select name="MODULE_ID" value={formData.MODULE_ID} onChange={handleChange} className={cls.input} disabled={!!editingTask || !formData.PROJECT_ID} required>
-                  <option value={0}>{formData.PROJECT_ID ? "Select Job" : "Select a domain first"}</option>
-                  {modalModules.map((m) => (
-                    <option key={m.MODULE_ID} value={m.MODULE_ID}>{m.MODULE_NAME}</option>
+                <select name="JOB_ID" value={formData.JOB_ID} onChange={handleChange} className={cls.input} disabled={!!editingTask || !formData.DOMAIN_ID} required>
+                  <option value={0}>{formData.DOMAIN_ID ? "Select Job" : "Select a domain first"}</option>
+                  {modalJobs.map((j) => (
+                    <option key={j.JOB_ID} value={j.JOB_ID}>{j.JOB_NAME}</option>
                   ))}
                 </select>
               </label>

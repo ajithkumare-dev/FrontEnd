@@ -141,7 +141,7 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoutes> }
       />      
       
-      <Route path="/job" element={
+      <Route path="/jobs" element={
           <ProtectedRoutes>
             <Job />
           </ProtectedRoutes> }
