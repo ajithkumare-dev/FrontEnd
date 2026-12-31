@@ -11,10 +11,10 @@ import { Modal, cls } from "./taskUi";
 interface Props {
   instId: number;
   divId: number;
-  projectId: number;
-  moduleId: number;
-  projectName: string;
-  moduleName: string;
+  domainId: number;
+  jobId: number;
+  domainName: string;
+  jobName: string;
   existingTasks: TaskResponse[];
   onClose: () => void;
   onAdded: (tasks: TaskResponse[], added?: TaskResponse) => void;
@@ -23,10 +23,10 @@ interface Props {
 const TaskModal: React.FC<Props> = ({
   instId,
   divId,
-  projectId,
-  moduleId,
-  projectName,
-  moduleName,
+  domainId,
+  jobId,
+  domainName,
+  jobName,
   existingTasks,
   onClose,
   onAdded,
@@ -50,8 +50,8 @@ const TaskModal: React.FC<Props> = ({
       await insertTask({
         INST_ID: instId,
         DIV_ID: divId,
-        PROJECT_ID: projectId,
-        MODULE_ID: moduleId,
+        DOMAIN_ID: domainId,
+        JOB_ID: jobId,
         // The API needs a value above 0; ActpriTask generates the real id.
         TASK_ID: Math.max(0, ...oldIds) + 1,
         TASK_TITLE: title.trim(),
@@ -66,8 +66,8 @@ const TaskModal: React.FC<Props> = ({
       const tasks = await getTaskList({
         INST_ID: instId,
         DIV_ID: divId,
-        PROJECT_ID: projectId,
-        MODULE_ID: moduleId,
+        DOMAIN_ID: domainId,
+        JOB_ID: jobId,
       });
       const added = tasks
         .filter((t) => !oldIds.has(t.TASK_ID) && t.TASK_TITLE === title.trim())
@@ -85,7 +85,7 @@ const TaskModal: React.FC<Props> = ({
     <Modal elevated dismissOnBackdrop={false} title="Add New Task" onClose={() => !saving && onClose()}>
       <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <div className="text-sm text-gray-600">
-          <b>{projectName}</b> / <b>{moduleName}</b>
+          <b>{domainName}</b> / <b>{jobName}</b>
         </div>
 
         <label className={cls.field}>

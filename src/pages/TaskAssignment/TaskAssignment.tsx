@@ -5,9 +5,9 @@ import { useLocation } from "react-router-dom";
 import Loader from "../../components/Loader/Loader";
 import CommonDataTable, { type ColumnDef } from "../../components/Table/CommonDataTable";
 import { exportCopy, exportCSV, exportExcel, exportPDF } from "../../utils/exportUtils";
-import { fetchProjectList, type ProjectItem } from "../../api/ProjectApiService";
+import { fetchDomainList, type DomainItem } from "../../api/DomainApiService";
 import { fetchInstitutionList, type InstitutionData, } from "../../api/loginApiServices";
-import { getPrjmodule } from "../../api/ModuleApiService";
+import { getJobByDomain, type JobResponse } from "../../api/JobApiService";
 import { deleteTaskAssignment, insertTaskAssignment, listTaskAssignments, updateTaskAssignment,
   type TaskAssignmentDtItem, type TaskAssignmentListResponse, } from "../../api/TaskAssignApiServices";
 import { fetchStaffDetails, type StaffDetailsRow, } from "../../api/TransactionApiService";
@@ -19,7 +19,7 @@ import { listDomainTaskMapping } from "../../api/DomainTaskMappingApiService";
 
 const DEFAULT_DIV_ID = 1;
 
-// ─── Extra look & feel (same as Project page) ───────────────────────────────────
+// ─── Extra look & feel (same as Domain page) ────────────────────────────────────
 
 const ui = {
   // not clipped by overflow so the Export dropdown can overlap the table
@@ -40,11 +40,6 @@ const ui = {
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
-interface ModuleOption {
-  MODULE_ID: number;
-  MODULE_NAME: string;
-}
-
 interface Row {
   key: string;
   EMP_ID: string;
@@ -55,8 +50,8 @@ interface Row {
 
 interface AssignmentSummary {
   key: string;
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_ID: number;
   TASK_TITLE: string;
   TASK_ASSIGNED_BY: string;
@@ -94,20 +89,9 @@ const toDateInput = (value?: string | null) =>
 
 const staffLabel = (name?: string, id?: string) => `${name ?? ""}(${id ?? ""})`;
 
-const fetchModules = async (
-  instId: number,
-  projectId: number,
-): Promise<ModuleOption[]> => {
-  try {
-    return (await getPrjmodule({
-      INST_ID: instId,
-      DIV_ID: DEFAULT_DIV_ID,
-      PROJECT_ID: projectId,
-    })) as unknown as ModuleOption[];
-  } catch {
-    return [];
-  }
-};
+// getJobByDomain returns [] on failure
+const fetchJobs = (instId: number, domainId: number): Promise<JobResponse[]> =>
+  getJobByDomain({ INST_ID: instId, DIV_ID: DEFAULT_DIV_ID, DOMAIN_ID: domainId });
 
 const avgProgress = (a: AssignmentSummary) =>
   a.employees.length
@@ -154,11 +138,11 @@ const TaskAssignment: React.FC = () => {
     return savedInstId ? Number(savedInstId) : 1;
   });
 
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [filterProjectId, setFilterProjectId] = useState<number | null>(null);
+  const [domains, setDomains] = useState<DomainItem[]>([]);
+  const [filterDomainId, setFilterDomainId] = useState<number | null>(null);
 
   const [listRows, setListRows] = useState<TaskAssignmentListResponse[]>([]);
-  const [moduleNames, setModuleNames] = useState<Record<string, string>>({});
+  const [jobNames, setJobNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState(false);
 
@@ -178,9 +162,9 @@ const TaskAssignment: React.FC = () => {
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
-  const [formProjectId, setFormProjectId] = useState<number | null>(null);
-  const [formModuleId, setFormModuleId] = useState<number | null>(null);
-  const [modalModules, setModalModules] = useState<ModuleOption[]>([]);
+  const [formDomainId, setFormDomainId] = useState<number | null>(null);
+  const [formJobId, setFormJobId] = useState<number | null>(null);
+  const [modalJobs, setModalJobs] = useState<JobResponse[]>([]);
   const [taskTitle, setTaskTitle] = useState("");
 
   const [formTaskId, setFormTaskId] = useState<number | null>(null);
@@ -231,25 +215,26 @@ const TaskAssignment: React.FC = () => {
     }
   };
 
- const handleInstitutionChange = (value: string) => {
-  const instId = Number(value);
-  setSelectedinstId(instId);
-  setFilterProjectId(null);
-  sessionStorage.setItem("inst_id", String(instId));
-};
+  const handleInstitutionChange = (value: string) => {
+    const instId = Number(value);
+    setSelectedinstId(instId);
+    setFilterDomainId(null);
+    setJobNames({}); // domain/job ids repeat across institutions
+    sessionStorage.setItem("inst_id", String(instId));
+  };
 
-  // ---------- projects ----------
+  // ---------- domains ----------
 
-  const fetchProjects = async () => {
+  const fetchDomains = async () => {
     try {
-      const data = await fetchProjectList({
+      const data = await fetchDomainList({
         inst_id: selectedinstId,
         div_id: DEFAULT_DIV_ID,
       });
-      setProjects(data);
+      setDomains(data);
     } catch (error) {
       console.error("Failed to fetch Domain", error);
-      setProjects([]);
+      setDomains([]);
     }
   };
 
@@ -282,17 +267,17 @@ const TaskAssignment: React.FC = () => {
   // ---------- assignments grid ----------
 
   const resolveNames = async (data: TaskAssignmentListResponse[]) => {
-    const projectIds = [...new Set(data.map((r) => r.PROJECT_ID))];
-    const moduleResults = await Promise.all(
-      projectIds.map(async (pid) => ({
-        pid,
-        list: await fetchModules(selectedinstId, pid),
+    const domainIds = [...new Set(data.map((r) => r.DOMAIN_ID))];
+    const jobResults = await Promise.all(
+      domainIds.map(async (did) => ({
+        did,
+        list: await fetchJobs(selectedinstId, did),
       })),
     );
-    setModuleNames((prev) => {
+    setJobNames((prev) => {
       const next = { ...prev };
-      moduleResults.forEach(({ pid, list }) =>
-        list.forEach((m) => (next[`${pid}-${m.MODULE_ID}`] = m.MODULE_NAME)),
+      jobResults.forEach(({ did, list }) =>
+        list.forEach((j) => (next[`${did}-${j.JOB_ID}`] = j.JOB_NAME)),
       );
       return next;
     });
@@ -304,7 +289,7 @@ const TaskAssignment: React.FC = () => {
       const data = await listTaskAssignments({
         INST_ID: selectedinstId,
         DIV_ID: DEFAULT_DIV_ID,
-        PROJECT_ID: filterProjectId,
+        DOMAIN_ID: filterDomainId,
       });
       setListRows(data);
       resolveNames(data);
@@ -319,9 +304,9 @@ const TaskAssignment: React.FC = () => {
 
   useEffect(() => {
     if (selectedinstId !== 0) {
-      fetchProjects();
+      fetchDomains();
     } else {
-      setProjects([]);
+      setDomains([]);
     }
   }, [selectedinstId]);
 
@@ -331,17 +316,17 @@ const TaskAssignment: React.FC = () => {
     } else {
       setListRows([]);
     }
-  }, [selectedinstId, filterProjectId]);
+  }, [selectedinstId, filterDomainId]);
 
   const assignments = useMemo<AssignmentSummary[]>(() => {
     const map = new Map<string, AssignmentSummary>();
     listRows.forEach((r) => {
-      const key = `${r.PROJECT_ID}-${r.MODULE_ID}-${r.TASK_ID}`;
+      const key = `${r.DOMAIN_ID}-${r.JOB_ID}-${r.TASK_ID}`;
       if (!map.has(key)) {
         map.set(key, {
           key,
-          PROJECT_ID: r.PROJECT_ID,
-          MODULE_ID: r.MODULE_ID,
+          DOMAIN_ID: r.DOMAIN_ID,
+          JOB_ID: r.JOB_ID,
           TASK_ID: r.TASK_ID,
           TASK_TITLE: r.TASK_TITLE,
           TASK_ASSIGNED_BY: r.TASK_ASSIGNED_BY,
@@ -358,10 +343,10 @@ const TaskAssignment: React.FC = () => {
     return [...map.values()];
   }, [listRows]);
 
-  const projectLabel = (id: number) =>
-    projects.find((p) => p.project_id === id)?.project_name ?? String(id);
-  const moduleLabel = (pid: number, mid: number) =>
-    moduleNames[`${pid}-${mid}`] ?? String(mid);
+  const domainLabel = (id: number) =>
+    domains.find((d) => d.domain_id === id)?.domain_name ?? String(id);
+  const jobLabel = (did: number, jid: number) =>
+    jobNames[`${did}-${jid}`] ?? String(jid);
 
   // ---------- Search / Sort / Pagination ----------
 
@@ -371,8 +356,8 @@ const TaskAssignment: React.FC = () => {
     return assignments.filter((a) =>
       [
         a.TASK_ID,
-        projectLabel(a.PROJECT_ID),
-        moduleLabel(a.PROJECT_ID, a.MODULE_ID),
+        domainLabel(a.DOMAIN_ID),
+        jobLabel(a.DOMAIN_ID, a.JOB_ID),
         a.TASK_TITLE,
         a.TASK_ASSIGNED_BY,
         allocationLabel(a),
@@ -384,7 +369,7 @@ const TaskAssignment: React.FC = () => {
         .includes(s),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignments, tableSearch, projects, moduleNames, staffList]);
+  }, [assignments, tableSearch, domains, jobNames, staffList]);
 
   const sortedAssignments = useMemo(() => {
     const key = sortConfig.key;
@@ -393,10 +378,10 @@ const TaskAssignment: React.FC = () => {
     const direction = sortConfig.direction === "asc" ? 1 : -1;
     const value = (a: AssignmentSummary): string | number => {
       switch (key) {
-        case "PROJECT_ID":
-          return projectLabel(a.PROJECT_ID);
-        case "MODULE_ID":
-          return moduleLabel(a.PROJECT_ID, a.MODULE_ID);
+        case "DOMAIN_ID":
+          return domainLabel(a.DOMAIN_ID);
+        case "JOB_ID":
+          return jobLabel(a.DOMAIN_ID, a.JOB_ID);
         case "TASK_ID":
           return a.TASK_ID;
         case "ASSIGNED_DATE":
@@ -417,7 +402,7 @@ const TaskAssignment: React.FC = () => {
       return String(va).localeCompare(String(vb), undefined, { numeric: true }) * direction;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredAssignments, sortConfig, projects, moduleNames]);
+  }, [filteredAssignments, sortConfig, domains, jobNames]);
 
   const totalEntries = sortedAssignments.length;
   const totalPages = Math.ceil(totalEntries / entriesPerPage) || 1;
@@ -428,7 +413,7 @@ const TaskAssignment: React.FC = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [tableSearch, entriesPerPage, selectedinstId, filterProjectId]);
+  }, [tableSearch, entriesPerPage, selectedinstId, filterDomainId]);
 
   // expanded rows are tracked by index, so close them when the rows change
   useEffect(() => {
@@ -465,8 +450,8 @@ const TaskAssignment: React.FC = () => {
   // all filtered + sorted rows, not only the current page
   const exportData = sortedAssignments.map((a) => ({
     "Task ID": a.TASK_ID,
-    Project: projectLabel(a.PROJECT_ID),
-    Module: moduleLabel(a.PROJECT_ID, a.MODULE_ID),
+    Domain: domainLabel(a.DOMAIN_ID),
+    Job: jobLabel(a.DOMAIN_ID, a.JOB_ID),
     Task: a.TASK_TITLE || "-",
     "Assigned By": a.TASK_ASSIGNED_BY || "-",
     Allocation: allocationLabel(a),
@@ -497,30 +482,30 @@ const TaskAssignment: React.FC = () => {
   // ---------- modal dropdowns ----------
 
   useEffect(() => {
-    setModalModules([]);
-    if (formProjectId === null) return;
+    setModalJobs([]);
+    if (formDomainId === null) return;
     (async () => {
-      setModalModules(await fetchModules(selectedinstId, formProjectId));
+      setModalJobs(await fetchJobs(selectedinstId, formDomainId));
     })();
-  }, [selectedinstId, formProjectId]);
+  }, [selectedinstId, formDomainId]);
 
   // --------- modal tasks ----------
   useEffect(() => {
     setModalTasks([]);
-    if (formProjectId === null || formModuleId === null) return;
+    if (formDomainId === null || formJobId === null) return;
     let ignore = false;
     getTaskList({
       INST_ID: selectedinstId,
       DIV_ID: DEFAULT_DIV_ID,
-      PROJECT_ID: formProjectId,
-      MODULE_ID: formModuleId,
+      DOMAIN_ID: formDomainId,
+      JOB_ID: formJobId,
     }).then((data) => {
       if (!ignore) setModalTasks(data);
     });
     return () => {
       ignore = true;
     };
-  }, [selectedinstId, formProjectId, formModuleId]);
+  }, [selectedinstId, formDomainId, formJobId]);
 
   const selectTask = (task?: TaskResponse) => {
     setFormTaskId(task?.TASK_ID ?? null);
@@ -529,20 +514,20 @@ const TaskAssignment: React.FC = () => {
 
   const isAssigned = (taskId: number) =>
     listRows.some(
-      (r) => r.PROJECT_ID === formProjectId && r.MODULE_ID === formModuleId && r.TASK_ID === taskId,
+      (r) => r.DOMAIN_ID === formDomainId && r.JOB_ID === formJobId && r.TASK_ID === taskId,
     );
 
   // auto-fill employees from the Domain + Job mapping (new assignments only)
   useEffect(() => {
     if (!isModalOpen || editingTaskId !== null) return;
     setRows([]);
-    if (formProjectId === null || formModuleId === null) return;
+    if (formDomainId === null || formJobId === null) return;
     let ignore = false;
     listDomainTaskMapping({
       INST_ID: selectedinstId,
       DIV_ID: DEFAULT_DIV_ID,
-      PROJECT_ID: formProjectId,
-      MODULE_ID: formModuleId,
+      DOMAIN_ID: formDomainId,
+      JOB_ID: formJobId,
     })
       .then((data) => {
         if (ignore || data.length === 0) return;
@@ -553,14 +538,14 @@ const TaskAssignment: React.FC = () => {
     return () => {
       ignore = true;
     };
-  }, [isModalOpen, editingTaskId, selectedinstId, formProjectId, formModuleId]);
+  }, [isModalOpen, editingTaskId, selectedinstId, formDomainId, formJobId]);
 
   // ---------- form helpers ----------
 
   const resetForm = () => {
     setEditingTaskId(null);
-    setFormProjectId(null);
-    setFormModuleId(null);
+    setFormDomainId(null);
+    setFormJobId(null);
     setTaskTitle("");
     setEmpSuggestRow(null);
     setAssignedDate(today());
@@ -575,9 +560,8 @@ const TaskAssignment: React.FC = () => {
 
   const errors = useMemo(() => {
     const e: Record<string, string> = {};
-    if (formProjectId === null) e.project = "Select a domain";
-    if (formModuleId === null) e.module = "Select a job";
-    //if (!taskTitle.trim()) e.task = "Task is required";
+    if (formDomainId === null) e.domain = "Select a domain";
+    if (formJobId === null) e.job = "Select a job";
     if (editingTaskId === null && formTaskId === null) e.task = "Select a task";
     if (!assignedDate) e.date = "Assigned date is required";
     const ids = rows.map((r) => r.EMP_ID.trim().toLowerCase());
@@ -585,7 +569,7 @@ const TaskAssignment: React.FC = () => {
     else if (ids.some((id) => !id)) e.employees = "Select an employee from the list for every row";
     else if (new Set(ids).size !== ids.length) e.employees = "An employee can only appear once in an assignment";
     return e;
-  }, [formProjectId, formModuleId, taskTitle, assignedDate, rows]);
+  }, [formDomainId, formJobId, formTaskId, editingTaskId, assignedDate, rows]);
 
   const err = (k: string) => (submitted ? errors[k] : undefined);
 
@@ -593,7 +577,7 @@ const TaskAssignment: React.FC = () => {
     rows.map((r) => ({ EMP_ID: r.EMP_ID.trim() }));
 
   const snapshot = () =>
-    JSON.stringify([formProjectId, formModuleId, taskTitle, assignedDate, rows.map((r) => r.EMP_ID)]);
+    JSON.stringify([formDomainId, formJobId, taskTitle, assignedDate, rows.map((r) => r.EMP_ID)]);
 
   const suggestEmployees = (text: string, selfKey: string) => {
     const term = text.trim().toLowerCase();
@@ -644,15 +628,15 @@ const TaskAssignment: React.FC = () => {
     resetForm();
     const date = toDateInput(a.ASSIGNED_DATE) || today();
     baseForm.current = JSON.stringify([
-      a.PROJECT_ID,
-      a.MODULE_ID,
+      a.DOMAIN_ID,
+      a.JOB_ID,
       a.TASK_TITLE,
       date,
       a.employees.map((e) => e.EMP_ID),
     ]);
     setEditingTaskId(a.TASK_ID);
-    setFormProjectId(a.PROJECT_ID);
-    setFormModuleId(a.MODULE_ID);
+    setFormDomainId(a.DOMAIN_ID);
+    setFormJobId(a.JOB_ID);
     setTaskTitle(a.TASK_TITLE);
     setAssignedDate(date);
     setRows(
@@ -706,8 +690,8 @@ const TaskAssignment: React.FC = () => {
     const keys = {
       INST_ID: selectedinstId,
       DIV_ID: DEFAULT_DIV_ID,
-      PROJECT_ID: formProjectId as number,
-      MODULE_ID: formModuleId as number,
+      DOMAIN_ID: formDomainId as number,
+      JOB_ID: formJobId as number,
     };
 
     setSaving(true);
@@ -761,8 +745,8 @@ const TaskAssignment: React.FC = () => {
       const message = await deleteTaskAssignment({
         INST_ID: selectedinstId,
         DIV_ID: DEFAULT_DIV_ID,
-        PROJECT_ID: a.PROJECT_ID,
-        MODULE_ID: a.MODULE_ID,
+        DOMAIN_ID: a.DOMAIN_ID,
+        JOB_ID: a.JOB_ID,
         TASK_ID: a.TASK_ID,
       });
       toast.success(message);
@@ -780,22 +764,21 @@ const TaskAssignment: React.FC = () => {
   // ---------- Table columns ----------
 
   const assignmentCols: ColumnDef<AssignmentSummary>[] = [
-     { label: "S.No", key: "serial", sortable: false, priority: 9 },
-     {
+    { label: "S.No", key: "serial", sortable: false, priority: 9 },
+    {
       label: "Domain Name",
-      key: "PROJECT_ID",
+      key: "DOMAIN_ID",
       sortable: true,
       priority: 3,
-      render: (a) => projectLabel(a.PROJECT_ID),
+      render: (a) => domainLabel(a.DOMAIN_ID),
     },
     {
       label: "Jobs Name",
-      key: "MODULE_ID",
+      key: "JOB_ID",
       sortable: true,
       priority: 5,
-      render: (a) => moduleLabel(a.PROJECT_ID, a.MODULE_ID),
+      render: (a) => jobLabel(a.DOMAIN_ID, a.JOB_ID),
     },
-    // { label: "Task ID", key: "TASK_ID", sortable: true, priority: 8 },
     {
       label: "Task",
       key: "TASK_TITLE",
@@ -861,7 +844,7 @@ const TaskAssignment: React.FC = () => {
       sortable: true,
       priority: 4,
       render: (a) => <Progress value={avgProgress(a)} />,
-    },  
+    },
     {
       label: "Action",
       key: "action",
@@ -949,12 +932,12 @@ const TaskAssignment: React.FC = () => {
             </FilterSelect>
             <FilterSelect
               label="Domain"
-              value={filterProjectId ?? ""}
-              onChange={(v) => setFilterProjectId(v === "" ? null : Number(v))}
+              value={filterDomainId ?? ""}
+              onChange={(v) => setFilterDomainId(v === "" ? null : Number(v))}
             >
               <option value="">All Domains</option>
-              {projects.map((p) => (
-                <option key={p.project_id} value={p.project_id}>{p.project_name}</option>
+              {domains.map((d) => (
+                <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>
               ))}
             </FilterSelect>
           </div>
@@ -991,7 +974,7 @@ const TaskAssignment: React.FC = () => {
           </div>
 
           <div className="px-3 sm:px-4 pb-2 hidden sm:block text-xs text-gray-500">
-             Click View to see work history for the task.
+            Click View to see work history for the task.
           </div>
 
           {/* ── Table ── */}
@@ -1055,49 +1038,49 @@ const TaskAssignment: React.FC = () => {
 
             <div className={cls.grid2}>
               <div className={cls.field}>
-                <label htmlFor="as-form-project" className={cls.label}>Domain *</label>
+                <label htmlFor="as-form-domain" className={cls.label}>Domain *</label>
                 <select
-                  id="as-form-project"
-                  value={formProjectId ?? ""}
+                  id="as-form-domain"
+                  value={formDomainId ?? ""}
                   onChange={(e) => {
-                    setFormProjectId(Number(e.target.value) || null);
-                    setFormModuleId(null);
+                    setFormDomainId(Number(e.target.value) || null);
+                    setFormJobId(null);
                     selectTask();
                   }}
-                  className={inputCls(err("project"))}
-                  aria-invalid={!!err("project")}
+                  className={inputCls(err("domain"))}
+                  aria-invalid={!!err("domain")}
                   disabled={editingTaskId !== null}
                 >
                   <option value="">Select Domain</option>
-                  {projects.map((p) => (
-                    <option key={p.project_id} value={p.project_id}>
-                      {p.project_name}
+                  {domains.map((d) => (
+                    <option key={d.domain_id} value={d.domain_id}>
+                      {d.domain_name}
                     </option>
                   ))}
                 </select>
-                <FieldError msg={err("project")} />
+                <FieldError msg={err("domain")} />
               </div>
 
               <div className={cls.field}>
-                <label htmlFor="as-form-module" className={cls.label}>Job *</label>
+                <label htmlFor="as-form-job" className={cls.label}>Job *</label>
                 <select
-                  id="as-form-module"
-                  value={formModuleId ?? ""}
-                  onChange={(e) => { setFormModuleId(Number(e.target.value) || null); selectTask(); }}
-                  className={inputCls(err("module"))}
-                  aria-invalid={!!err("module")}
-                  disabled={editingTaskId !== null || formProjectId === null}
+                  id="as-form-job"
+                  value={formJobId ?? ""}
+                  onChange={(e) => { setFormJobId(Number(e.target.value) || null); selectTask(); }}
+                  className={inputCls(err("job"))}
+                  aria-invalid={!!err("job")}
+                  disabled={editingTaskId !== null || formDomainId === null}
                 >
                   <option value="">
-                    {formProjectId === null ? "Select a domain first" : "Select Job"}
+                    {formDomainId === null ? "Select a domain first" : "Select Job"}
                   </option>
-                  {modalModules.map((m) => (
-                    <option key={m.MODULE_ID} value={m.MODULE_ID}>
-                      {m.MODULE_NAME}
+                  {modalJobs.map((j) => (
+                    <option key={j.JOB_ID} value={j.JOB_ID}>
+                      {j.JOB_NAME}
                     </option>
                   ))}
                 </select>
-                <FieldError msg={err("module")} />
+                <FieldError msg={err("job")} />
               </div>
             </div>
 
@@ -1112,14 +1095,14 @@ const TaskAssignment: React.FC = () => {
                   }
                   className={`${inputCls(err("task"))} flex-1 min-w-0`}
                   aria-invalid={!!err("task")}
-                  disabled={editingTaskId !== null || formModuleId === null}
+                  disabled={editingTaskId !== null || formJobId === null}
                 >
                   {editingTaskId !== null ? (
                     <option value={editingTaskId}>{taskTitle}</option>
                   ) : (
                     <>
                       <option value="">
-                        {formModuleId === null ? "Select a job first" : "Select Task"}
+                        {formJobId === null ? "Select a job first" : "Select Task"}
                       </option>
                       {modalTasks.map((t) => (
                         <option key={t.TASK_ID} value={t.TASK_ID} disabled={isAssigned(t.TASK_ID)}>
@@ -1134,7 +1117,7 @@ const TaskAssignment: React.FC = () => {
                   <button
                     type="button"
                     className={`${cls.btnDetails} ${cls.btnSm}`}
-                    disabled={formModuleId === null}
+                    disabled={formJobId === null}
                     onClick={() => setIsTaskModalOpen(true)}
                   >
                     <Plus size={14} className="mr-[5px]" />
@@ -1185,7 +1168,7 @@ const TaskAssignment: React.FC = () => {
                     {rows.length === 0 && (
                       <tr>
                         <td colSpan={2} className={cls.td}>
-                         {formModuleId === null
+                          {formJobId === null
                             ? "Select a domain and job to load mapped employees."
                             : "No employees added. Click Add Employee."}
                         </td>
@@ -1256,7 +1239,6 @@ const TaskAssignment: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}
-                            // disabled={rows.length === 1}
                             className={`${cls.btnDanger} ${cls.btnSm}`}
                             aria-label="Remove employee"
                           >
@@ -1284,7 +1266,6 @@ const TaskAssignment: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}
-                        // disabled={rows.length === 1}
                         className={`${cls.btnDanger} ${cls.btnSm} !h-[30px]`}
                         aria-label="Remove employee"
                       >
@@ -1367,16 +1348,14 @@ const TaskAssignment: React.FC = () => {
         </Modal>
       )}
 
-      {isTaskModalOpen && formProjectId !== null && formModuleId !== null && (
+      {isTaskModalOpen && formDomainId !== null && formJobId !== null && (
         <TaskModal
           instId={selectedinstId}
           divId={DEFAULT_DIV_ID}
-          projectId={formProjectId}
-          moduleId={formModuleId}
-          projectName={projectLabel(formProjectId)}
-          moduleName={
-            modalModules.find((m) => m.MODULE_ID === formModuleId)?.MODULE_NAME ?? String(formModuleId)
-          }
+          domainId={formDomainId}
+          jobId={formJobId}
+          domainName={domainLabel(formDomainId)}
+          jobName={modalJobs.find((j) => j.JOB_ID === formJobId)?.JOB_NAME ?? String(formJobId)}
           existingTasks={modalTasks}
           onClose={() => setIsTaskModalOpen(false)}
           onAdded={(tasks, added) => {
@@ -1387,17 +1366,17 @@ const TaskAssignment: React.FC = () => {
         />
       )}
 
-      {/* Work history modal */}
+      {/* Work history modal (its prop names are unchanged) */}
       {historyView && (
         <WorkHistoryModal
           instId={selectedinstId}
           divId={DEFAULT_DIV_ID}
-          projectId={historyView.a.PROJECT_ID}
-          moduleId={historyView.a.MODULE_ID}
+          projectId={historyView.a.DOMAIN_ID}
+          moduleId={historyView.a.JOB_ID}
           taskId={historyView.a.TASK_ID}
           taskTitle={historyView.a.TASK_TITLE}
-          projectName={projectLabel(historyView.a.PROJECT_ID)}
-          moduleName={moduleLabel(historyView.a.PROJECT_ID, historyView.a.MODULE_ID)}
+          projectName={domainLabel(historyView.a.DOMAIN_ID)}
+          moduleName={jobLabel(historyView.a.DOMAIN_ID, historyView.a.JOB_ID)}
           employees={historyView.a.employees.map((e) => ({
             EMP_ID: e.EMP_ID,
             TASK_STATUS: e.TASK_STATUS,

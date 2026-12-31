@@ -5,7 +5,7 @@ import {
   headers,
   buildTransactionRequestBody,
   type ApiResponse,
-} from "./ProjectApiService";
+} from "./DomainApiService";
 
 // ================= TYPES (mirror the C# models) =================
 
@@ -16,8 +16,8 @@ export interface TaskAssignmentDtItem {
 export type InsertTaskAssignmentRequest = {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_TITLE: string;
   TASK_ASSIGNED_BY: string;
   ASSIGNED_DATE?: string | null; // yyyy-MM-dd
@@ -29,8 +29,8 @@ export type InsertTaskAssignmentRequest = {
 export type UpdateTaskAssignmentRequest = {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_ID: number;
   TASK_TITLE: string;
   ASSIGNED_DATE: string;
@@ -41,8 +41,8 @@ export type UpdateTaskAssignmentRequest = {
 export type UpdateTaskAssignmentProgressRequest = {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_ID: number;
   EMP_ID: string;
   TASK_STATUS: "P" | "I" | "C";
@@ -53,8 +53,8 @@ export type UpdateTaskAssignmentProgressRequest = {
 export type DeleteTaskAssignmentRequest = {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_ID: number;
 };
 
@@ -63,8 +63,8 @@ export type GetTaskAssignmentRequest = DeleteTaskAssignmentRequest;
 export type ListTaskAssignmentRequest = {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID?: number | null;
-  MODULE_ID?: number | null;
+  DOMAIN_ID?: number | null;
+  JOB_ID?: number | null;
   TASK_ID?: number | null;
   EMP_ID?: string | null;
   TASK_STATUS?: string | null;
@@ -73,8 +73,8 @@ export type ListTaskAssignmentRequest = {
 export interface TaskAssignmentHdResponse {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_ID: number;
   ASSIGNMENT_ID: number;
   APPROVER_ASSIGNED_BY: string;
@@ -89,8 +89,8 @@ export interface TaskAssignmentHdResponse {
 export interface TaskAssignmentDtResponse {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_ID: number;
   ASSIGNMENT_ID: number;
   EMP_ID: string;
@@ -109,12 +109,12 @@ export interface TaskAssignmentResponse {
   Details: TaskAssignmentDtResponse[];
 }
 
-// One row per employee; the screen groups rows by ASSIGNMENT_ID.
+// One row per employee; the screen groups rows by domain, job and task.
 export interface TaskAssignmentListResponse {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_ID: number;
   TASK_TITLE: string;
   STAFF_ID: string;
@@ -168,7 +168,7 @@ const ensureSuccess = <T>(decrypted: ApiResponse<T>): ApiResponse<T> => {
 // ================= TASK ASSIGNMENT SERVICES =================
 
 export const insertTaskAssignment = async (
-   reqBody: InsertTaskAssignmentRequest,
+  reqBody: InsertTaskAssignmentRequest,
 ): Promise<{ message: string; taskId: number }> => {
   const decrypted = ensureSuccess(
     await post<{ TASK_ID: number }>("InsertTaskAssignment", reqBody),
@@ -180,10 +180,9 @@ export const insertTaskAssignment = async (
 };
 
 export const updateTaskAssignment = async (
-    reqBody: UpdateTaskAssignmentRequest,
+  reqBody: UpdateTaskAssignmentRequest,
 ): Promise<string> =>
   ensureSuccess(await post<null>("UpdateTaskAssignment", reqBody)).Message;
-
 
 export const updateTaskAssignmentProgress = async (
   reqBody: UpdateTaskAssignmentProgressRequest,
@@ -199,10 +198,7 @@ export const deleteTaskAssignment = async (
 export const getTaskAssignment = async (
   reqBody: GetTaskAssignmentRequest,
 ): Promise<TaskAssignmentResponse | null> => {
-  const decrypted = await post<TaskAssignmentResponse>(
-    "GetTaskAssignment",
-    reqBody,
-  );
+  const decrypted = await post<TaskAssignmentResponse>("GetTaskAssignment", reqBody);
   if (!decrypted) throw new Error("Empty response");
   if (decrypted.Result === "-1") {
     throw new Error(decrypted.Message || "Server error");
@@ -214,10 +210,7 @@ export const getTaskAssignment = async (
 export const listTaskAssignments = async (
   reqBody: ListTaskAssignmentRequest,
 ): Promise<TaskAssignmentListResponse[]> => {
-  const decrypted = await post<TaskAssignmentListResponse[]>(
-    "ListTaskAssignment",
-    reqBody,
-  );
+  const decrypted = await post<TaskAssignmentListResponse[]>("ListTaskAssignment", reqBody);
   if (!decrypted) throw new Error("Empty response");
   if (decrypted.Result === "-1") {
     throw new Error(decrypted.Message || "Server error");
@@ -230,8 +223,8 @@ export type BoardStatus = "P" | "I" | "C";
 export type TaskStatusBoardRequest = {
   INST_ID: number;
   DIV_ID: number;
-  PROJECT_ID?: number | null;
-  MODULE_ID?: number | null;
+  DOMAIN_ID?: number | null;
+  JOB_ID?: number | null;
   TASK_ID?: number | null;
   EMP_ID?: string | null;
   FROM_DATE?: string | null; // yyyy-MM-dd (assigned date)
@@ -239,10 +232,10 @@ export type TaskStatusBoardRequest = {
 };
 
 export interface TaskStatusBoardRow {
-  PROJECT_ID: number;
-  PROJECT_NAME: string;
+  DOMAIN_ID: number;
+  PROJECT_NAME: string; // name fields are unchanged in the C# TaskStatusBoardRow
   PROJECT_SNAME: string;
-  MODULE_ID: number;
+  JOB_ID: number;
   MODULE_NAME: string;
   MODULE_SNAME: string;
   TASK_ID: number;
@@ -251,7 +244,7 @@ export interface TaskStatusBoardRow {
   TASK_ASSIGNED_BY: string;
   ASSIGNED_DATE: string;
   WORK_STATUS: BoardStatus;
-  ASSIGN_STATUS: BoardStatus; 
+  ASSIGN_STATUS: BoardStatus;
   HOURS_LOGGED: number;
   ENTRY_COUNT: number;
   VERIFIED_COUNT: number;
@@ -266,7 +259,7 @@ export type BulkTaskStatusRequest = {
   DIV_ID: number;
   TASK_STATUS: BoardStatus;
   UPDATED_USER_ID: string;
-  Items: { PROJECT_ID: number; MODULE_ID: number; TASK_ID: number; EMP_ID: string }[];
+  Items: { DOMAIN_ID: number; JOB_ID: number; TASK_ID: number; EMP_ID: string }[];
 };
 
 export const listTaskStatusBoard = async (
