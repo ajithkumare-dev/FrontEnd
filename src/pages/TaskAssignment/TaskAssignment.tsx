@@ -1366,17 +1366,17 @@ const TaskAssignment: React.FC = () => {
         />
       )}
 
-      {/* Work history modal (its prop names are unchanged) */}
+      {/* Work history modal */}
       {historyView && (
         <WorkHistoryModal
           instId={selectedinstId}
           divId={DEFAULT_DIV_ID}
-          projectId={historyView.a.DOMAIN_ID}
-          moduleId={historyView.a.JOB_ID}
+          domainId={historyView.a.DOMAIN_ID}
+          jobId={historyView.a.JOB_ID}
           taskId={historyView.a.TASK_ID}
           taskTitle={historyView.a.TASK_TITLE}
-          projectName={domainLabel(historyView.a.DOMAIN_ID)}
-          moduleName={jobLabel(historyView.a.DOMAIN_ID, historyView.a.JOB_ID)}
+          domainName={domainLabel(historyView.a.DOMAIN_ID)}
+          jobName={jobLabel(historyView.a.DOMAIN_ID, historyView.a.JOB_ID)}
           employees={historyView.a.employees.map((e) => ({
             EMP_ID: e.EMP_ID,
             TASK_STATUS: e.TASK_STATUS,

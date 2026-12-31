@@ -25,12 +25,12 @@ export interface HistoryEmployee {
 interface Props {
   instId: number;
   divId: number;
-  projectId: number;
-  moduleId: number;
+  domainId: number;
+  jobId: number;
   taskId: number;
   taskTitle: string;
-  projectName: string;
-  moduleName: string;
+  domainName: string;
+  jobName: string;
   employees: HistoryEmployee[];
   initialEmpId?: string;
   empLabel: (id: string) => string;
@@ -44,12 +44,12 @@ const ENTRY_HEADERS = [
 const WorkHistoryModal: React.FC<Props> = ({
   instId,
   divId,
-  projectId,
-  moduleId,
+  domainId,
+  jobId,
   taskId,
   taskTitle,
-  projectName,
-  moduleName,
+  domainName,
+  jobName,
   employees,
   initialEmpId,
   empLabel,
@@ -68,7 +68,7 @@ const WorkHistoryModal: React.FC<Props> = ({
 
     setLoading(true);
     try {
-      const list = await fetchActTaskEntries(instId, divId, id, projectId, moduleId, taskId);
+      const list = await fetchActTaskEntries(instId, divId, id, domainId, jobId, taskId);
       if (req === requestId.current) setEntries(list);
     } catch (error) {
       console.error("Failed to load work history", error);
@@ -103,17 +103,16 @@ const WorkHistoryModal: React.FC<Props> = ({
             <div className="flex flex-wrap gap-x-6 gap-y-1">
               <div>
                 <span className="text-gray-500">Domain : </span>
-                <b>{projectName}</b>
+                <b>{domainName}</b>
               </div>
               <div>
                 <span className="text-gray-500">Job : </span>
-                <b>{moduleName}</b>
+                <b>{jobName}</b>
               </div>
             </div>
             <div className="break-words">
               <span className="text-gray-500">Task : </span>
               <b>{taskTitle}</b>
-              {/* <span className="ml-2 text-xs text-gray-500">(Task {taskId})</span> */}
             </div>
           </div>
 

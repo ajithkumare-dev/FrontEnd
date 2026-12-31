@@ -5,9 +5,9 @@ import { useLocation } from "react-router-dom";
 import Loader from "../../components/Loader/Loader";
 import CommonDataTable, { type ColumnDef } from "../../components/Table/CommonDataTable";
 import { exportCopy, exportCSV, exportExcel, exportPDF } from "../../utils/exportUtils";
-import { fetchProjectList, type ProjectItem } from "../../api/ProjectApiService";
+import { fetchDomainList, type DomainItem } from "../../api/DomainApiService";
 import { fetchInstitutionList, type InstitutionData } from "../../api/loginApiServices";
-import { getPrjmodule } from "../../api/ModuleApiService";
+import { getJobByDomain, type JobResponse } from "../../api/JobApiService";
 import { deleteTaskAssignment, insertTaskAssignment, listTaskAssignments, updateTaskAssignment,
   type TaskAssignmentListResponse } from "../../api/TaskAssignApiServices";
 import { fetchStaffDetails, type StaffDetailsRow } from "../../api/TransactionApiService";
@@ -28,11 +28,9 @@ const ui = {
     "[&_td]:px-2.5 [&_td]:py-2 [&_td]:align-middle [&_th]:border [&_td]:border [&_th]:border-[#e3e6ea] [&_td]:border-[#e3e6ea] [&_tbody_tr:hover]:bg-[#fafbfc]",
 };
 
-interface ModuleOption { MODULE_ID: number; MODULE_NAME: string; }
-
 interface Assignment {
-  PROJECT_ID: number;
-  MODULE_ID: number;
+  DOMAIN_ID: number;
+  JOB_ID: number;
   TASK_ID: number;
   TASK_TITLE: string;
   TASK_ASSIGNED_BY: string;
@@ -43,8 +41,8 @@ interface Assignment {
 // taskId null = new assignment
 interface Form {
   taskId: number | null;
-  projectId: number | null;
-  moduleId: number | null;
+  domainId: number | null;
+  jobId: number | null;
   title: string;
   date: string;
 }
@@ -54,13 +52,9 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-const fetchModules = async (instId: number, projectId: number): Promise<ModuleOption[]> => {
-  try {
-    return (await getPrjmodule({ INST_ID: instId, DIV_ID, PROJECT_ID: projectId })) as unknown as ModuleOption[];
-  } catch {
-    return [];
-  }
-};
+// getJobByDomain returns [] on failure
+const fetchJobs = (instId: number, domainId: number): Promise<JobResponse[]> =>
+  getJobByDomain({ INST_ID: instId, DIV_ID, DOMAIN_ID: domainId });
 
 const avgProgress = (a: Assignment) =>
   a.employees.reduce((s, e) => s + (Number(e.COMPLETION_PERCENT) || 0), 0) / (a.employees.length || 1);
@@ -71,11 +65,11 @@ const SelfAssignment: React.FC = () => {
 
   const [insts, setInsts] = useState<InstitutionData[]>([]);
   const [instId, setInstId] = useState(() => Number(sessionStorage.getItem("inst_id")) || 1);
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [filterProjectId, setFilterProjectId] = useState<number | null>(null);
+  const [domains, setDomains] = useState<DomainItem[]>([]);
+  const [filterDomainId, setFilterDomainId] = useState<number | null>(null);
   const [staffList, setStaffList] = useState<StaffDetailsRow[]>([]);
   const [listRows, setListRows] = useState<TaskAssignmentListResponse[]>([]);
-  const [moduleNames, setModuleNames] = useState<Record<string, string>>({});
+  const [jobNames, setJobNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -86,7 +80,7 @@ const SelfAssignment: React.FC = () => {
   const [expandedRows, setExpandedRows] = useState(new Set<number>());
 
   const [form, setForm] = useState<Form | null>(null);
-  const [modules, setModules] = useState<ModuleOption[]>([]);
+  const [jobs, setJobs] = useState<JobResponse[]>([]);
   const [tasks, setTasks] = useState<TaskResponse[]>([]);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [history, setHistory] = useState<Assignment | null>(null);
@@ -118,13 +112,13 @@ const SelfAssignment: React.FC = () => {
     setLoading(true);
     try {
       // all rows are needed to know which tasks are already assigned
-      const data = await listTaskAssignments({ INST_ID: instId, DIV_ID, PROJECT_ID: null });
+      const data = await listTaskAssignments({ INST_ID: instId, DIV_ID, DOMAIN_ID: null });
       setListRows(data);
-      const ids = [...new Set(data.map((r) => r.PROJECT_ID))];
-      const lists = await Promise.all(ids.map((id) => fetchModules(instId, id)));
+      const ids = [...new Set(data.map((r) => r.DOMAIN_ID))];
+      const lists = await Promise.all(ids.map((id) => fetchJobs(instId, id)));
       const names: Record<string, string> = {};
-      lists.forEach((list, i) => list.forEach((m) => (names[`${ids[i]}-${m.MODULE_ID}`] = m.MODULE_NAME)));
-      setModuleNames(names);
+      lists.forEach((list, i) => list.forEach((j) => (names[`${ids[i]}-${j.JOB_ID}`] = j.JOB_NAME)));
+      setJobNames(names);
     } catch (error) {
       console.error("Failed to fetch task assignments", error);
       toast.error("Could not load your assignments. Please try again.");
@@ -136,31 +130,31 @@ const SelfAssignment: React.FC = () => {
 
   useEffect(() => {
     if (!instId) {
-      setProjects([]);
+      setDomains([]);
       setListRows([]);
       setStaffList([]);
       return;
     }
-    fetchProjectList({ inst_id: instId, div_id: DIV_ID }).then(setProjects).catch(() => setProjects([]));
+    fetchDomainList({ inst_id: instId, div_id: DIV_ID }).then(setDomains).catch(() => setDomains([]));
     fetchStaffDetails({ INST_ID: instId, DIV_ID }).then(setStaffList);
     loadAssignments();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instId]);
 
   useEffect(() => {
-    setModules([]);
-    if (form?.projectId) fetchModules(instId, form.projectId).then(setModules);
-  }, [instId, form?.projectId]);
+    setJobs([]);
+    if (form?.domainId) fetchJobs(instId, form.domainId).then(setJobs);
+  }, [instId, form?.domainId]);
 
   useEffect(() => {
     setTasks([]);
-    if (!form?.projectId || !form?.moduleId) return;
+    if (!form?.domainId || !form?.jobId) return;
     let ignore = false;
-    getTaskList({ INST_ID: instId, DIV_ID, PROJECT_ID: form.projectId, MODULE_ID: form.moduleId })
+    getTaskList({ INST_ID: instId, DIV_ID, DOMAIN_ID: form.domainId, JOB_ID: form.jobId })
       .then((data) => { if (!ignore) setTasks(data); })
       .catch(() => toast.error("Could not load tasks."));
     return () => { ignore = true; };
-  }, [instId, form?.projectId, form?.moduleId]);
+  }, [instId, form?.domainId, form?.jobId]);
 
   // ---------- derived data ----------
 
@@ -168,14 +162,14 @@ const SelfAssignment: React.FC = () => {
     const s = staffList.find((x) => x.Staff_Id === id);
     return s ? `${s.Staff_Name}(${s.Staff_Id})` : id;
   };
-  const projectLabel = (id: number) => projects.find((p) => p.project_id === id)?.project_name ?? String(id);
-  const moduleLabel = (pid: number, mid: number) => moduleNames[`${pid}-${mid}`] ?? String(mid);
+  const domainLabel = (id: number) => domains.find((d) => d.domain_id === id)?.domain_name ?? String(id);
+  const jobLabel = (did: number, jid: number) => jobNames[`${did}-${jid}`] ?? String(jid);
 
   // only tasks I assigned to myself
   const mine = useMemo(() => {
     const map = new Map<string, Assignment>();
     listRows.forEach((r) => {
-      const key = `${r.PROJECT_ID}-${r.MODULE_ID}-${r.TASK_ID}`;
+      const key = `${r.DOMAIN_ID}-${r.JOB_ID}-${r.TASK_ID}`;
       const a = map.get(key) ?? { ...r, employees: [] };
       a.employees.push({ EMP_ID: r.STAFF_ID, TASK_STATUS: r.TASK_STATUS, COMPLETION_PERCENT: r.COMPLETION_PERCENT });
       map.set(key, a);
@@ -187,8 +181,8 @@ const SelfAssignment: React.FC = () => {
   }, [listRows, staffId]);
 
   const sortValue = (a: Assignment, key: string): string | number => {
-    if (key === "PROJECT_ID") return projectLabel(a.PROJECT_ID);
-    if (key === "MODULE_ID") return moduleLabel(a.PROJECT_ID, a.MODULE_ID);
+    if (key === "DOMAIN_ID") return domainLabel(a.DOMAIN_ID);
+    if (key === "JOB_ID") return jobLabel(a.DOMAIN_ID, a.JOB_ID);
     if (key === "progress") return avgProgress(a);
     return String((a as any)[key] ?? "");
   };
@@ -196,9 +190,9 @@ const SelfAssignment: React.FC = () => {
   const q = search.trim().toLowerCase();
   const filtered = mine.filter(
     (a) =>
-      (filterProjectId === null || a.PROJECT_ID === filterProjectId) &&
+      (filterDomainId === null || a.DOMAIN_ID === filterDomainId) &&
       (!q ||
-        [a.TASK_ID, projectLabel(a.PROJECT_ID), moduleLabel(a.PROJECT_ID, a.MODULE_ID), a.TASK_TITLE,
+        [a.TASK_ID, domainLabel(a.DOMAIN_ID), jobLabel(a.DOMAIN_ID, a.JOB_ID), a.TASK_TITLE,
           fmt(a.ASSIGNED_DATE), ...a.employees.map((e) => statusLabel(e.TASK_STATUS))]
           .join(" ").toLowerCase().includes(q)),
   );
@@ -217,16 +211,16 @@ const SelfAssignment: React.FC = () => {
   const startIndex = (page - 1) * pageSize;
   const pageRows = sorted.slice(startIndex, startIndex + pageSize);
 
-  useEffect(() => { setCurrentPage(1); }, [search, pageSize, instId, filterProjectId]);
-  useEffect(() => { setExpandedRows(new Set()); }, [listRows, search, pageSize, currentPage, sort, filterProjectId]);
+  useEffect(() => { setCurrentPage(1); }, [search, pageSize, instId, filterDomainId]);
+  useEffect(() => { setExpandedRows(new Set()); }, [listRows, search, pageSize, currentPage, sort, filterDomainId]);
 
   // ---------- actions ----------
 
   const runExport = async (type: string) => {
     const data = sorted.map((a) => ({
       "Task ID": a.TASK_ID,
-      Project: projectLabel(a.PROJECT_ID),
-      Module: moduleLabel(a.PROJECT_ID, a.MODULE_ID),
+      Domain: domainLabel(a.DOMAIN_ID),
+      Job: jobLabel(a.DOMAIN_ID, a.JOB_ID),
       Task: a.TASK_TITLE || "-",
       "Assigned Date": fmt(a.ASSIGNED_DATE),
       Status: a.employees.filter((e) => isMe(e.EMP_ID)).map((e) => statusLabel(e.TASK_STATUS)).join(", "),
@@ -245,16 +239,16 @@ const SelfAssignment: React.FC = () => {
     }
   };
 
-  const openAdd = () => setForm({ taskId: null, projectId: null, moduleId: null, title: "", date: today() });
+  const openAdd = () => setForm({ taskId: null, domainId: null, jobId: null, title: "", date: today() });
 
   const openEdit = (a: Assignment) =>
     setForm({
-      taskId: a.TASK_ID, projectId: a.PROJECT_ID, moduleId: a.MODULE_ID,
+      taskId: a.TASK_ID, domainId: a.DOMAIN_ID, jobId: a.JOB_ID,
       title: a.TASK_TITLE, date: (a.ASSIGNED_DATE || "").slice(0, 10),
     });
 
   const isAssigned = (taskId: number) =>
-    listRows.some((r) => r.PROJECT_ID === form?.projectId && r.MODULE_ID === form?.moduleId && r.TASK_ID === taskId);
+    listRows.some((r) => r.DOMAIN_ID === form?.domainId && r.JOB_ID === form?.jobId && r.TASK_ID === taskId);
 
   // id of the task picked in the popup
   const [pickedTaskId, setPickedTaskId] = useState<number | null>(null);
@@ -276,11 +270,11 @@ const SelfAssignment: React.FC = () => {
     if (!form) return;
     if (!staffId) return toast.error("User session not found. Please log in again.");
     const taskId = form.taskId ?? pickedTaskId;
-    if (!form.projectId || !form.moduleId || !taskId || !form.date)
+    if (!form.domainId || !form.jobId || !taskId || !form.date)
       return toast.error("Select domain, job, task and date");
 
     const body = {
-      INST_ID: instId, DIV_ID, PROJECT_ID: form.projectId, MODULE_ID: form.moduleId,
+      INST_ID: instId, DIV_ID, DOMAIN_ID: form.domainId, JOB_ID: form.jobId,
       TASK_TITLE: form.title.trim(), ASSIGNED_DATE: form.date, Details: [{ EMP_ID: staffId }],
     };
 
@@ -309,7 +303,7 @@ const SelfAssignment: React.FC = () => {
     setSaving(true);
     try {
       toast.success(await deleteTaskAssignment({
-        INST_ID: instId, DIV_ID, PROJECT_ID: a.PROJECT_ID, MODULE_ID: a.MODULE_ID, TASK_ID: a.TASK_ID,
+        INST_ID: instId, DIV_ID, DOMAIN_ID: a.DOMAIN_ID, JOB_ID: a.JOB_ID, TASK_ID: a.TASK_ID,
       }));
       await loadAssignments();
     } catch (error: any) {
@@ -323,8 +317,8 @@ const SelfAssignment: React.FC = () => {
 
   const columns: ColumnDef<Assignment>[] = [
     { label: "S.No", key: "serial", sortable: false, priority: 9 },
-    { label: "Domain Name", key: "PROJECT_ID", sortable: true, priority: 3, render: (a) => projectLabel(a.PROJECT_ID) },
-    { label: "Jobs Name", key: "MODULE_ID", sortable: true, priority: 5, render: (a) => moduleLabel(a.PROJECT_ID, a.MODULE_ID) },
+    { label: "Domain Name", key: "DOMAIN_ID", sortable: true, priority: 3, render: (a) => domainLabel(a.DOMAIN_ID) },
+    { label: "Jobs Name", key: "JOB_ID", sortable: true, priority: 5, render: (a) => jobLabel(a.DOMAIN_ID, a.JOB_ID) },
     { label: "Task ID", key: "TASK_ID", sortable: true, priority: 8 },
     {
       label: "Task", key: "TASK_TITLE", sortable: true, priority: 1, align: "left",
@@ -384,16 +378,16 @@ const SelfAssignment: React.FC = () => {
               <select aria-label="Institution" className={ui.control} value={instId}
                 onChange={(e) => {
                   setInstId(Number(e.target.value));
-                  setFilterProjectId(null);
+                  setFilterDomainId(null);
                   sessionStorage.setItem("inst_id", e.target.value);
                 }}>
                 <option value={0}>Select Institution</option>
                 {insts.map((i) => <option key={i.inst_id} value={i.inst_id}>{i.comp_name_display}</option>)}
               </select>
-              <select aria-label="Domain" className={ui.control} value={filterProjectId ?? ""}
-                onChange={(e) => setFilterProjectId(Number(e.target.value) || null)}>
+              <select aria-label="Domain" className={ui.control} value={filterDomainId ?? ""}
+                onChange={(e) => setFilterDomainId(Number(e.target.value) || null)}>
                 <option value="">All Domains</option>
-                {projects.map((p) => <option key={p.project_id} value={p.project_id}>{p.project_name}</option>)}
+                {domains.map((d) => <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>)}
               </select>
             </div>
             <div className="flex items-center gap-2.5">
@@ -476,27 +470,27 @@ const SelfAssignment: React.FC = () => {
 
             <div className={cls.grid2}>
               <div className={cls.field}>
-                <label htmlFor="sa-project" className={cls.label}>Domain *</label>
-                <select id="sa-project" className={inputCls(undefined)} disabled={form.taskId !== null}
-                  value={form.projectId ?? ""}
+                <label htmlFor="sa-domain" className={cls.label}>Domain *</label>
+                <select id="sa-domain" className={inputCls(undefined)} disabled={form.taskId !== null}
+                  value={form.domainId ?? ""}
                   onChange={(e) => {
-                    setForm({ ...form, projectId: Number(e.target.value) || null, moduleId: null, title: "" });
+                    setForm({ ...form, domainId: Number(e.target.value) || null, jobId: null, title: "" });
                     setPickedTaskId(null);
                   }}>
                   <option value="">Select Domain</option>
-                  {projects.map((p) => <option key={p.project_id} value={p.project_id}>{p.project_name}</option>)}
+                  {domains.map((d) => <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>)}
                 </select>
               </div>
               <div className={cls.field}>
-                <label htmlFor="sa-module" className={cls.label}>Job *</label>
-                <select id="sa-module" className={inputCls(undefined)} disabled={form.taskId !== null || !form.projectId}
-                  value={form.moduleId ?? ""}
+                <label htmlFor="sa-job" className={cls.label}>Job *</label>
+                <select id="sa-job" className={inputCls(undefined)} disabled={form.taskId !== null || !form.domainId}
+                  value={form.jobId ?? ""}
                   onChange={(e) => {
-                    setForm({ ...form, moduleId: Number(e.target.value) || null, title: "" });
+                    setForm({ ...form, jobId: Number(e.target.value) || null, title: "" });
                     setPickedTaskId(null);
                   }}>
-                  <option value="">{form.projectId ? "Select Job" : "Select a domain first"}</option>
-                  {modules.map((m) => <option key={m.MODULE_ID} value={m.MODULE_ID}>{m.MODULE_NAME}</option>)}
+                  <option value="">{form.domainId ? "Select Job" : "Select a domain first"}</option>
+                  {jobs.map((j) => <option key={j.JOB_ID} value={j.JOB_ID}>{j.JOB_NAME}</option>)}
                 </select>
               </div>
             </div>
@@ -505,14 +499,14 @@ const SelfAssignment: React.FC = () => {
               <label htmlFor="sa-task" className={cls.label}>Task *</label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <select id="sa-task" className={`${inputCls(undefined)} flex-1 min-w-0`}
-                  disabled={form.taskId !== null || !form.moduleId}
+                  disabled={form.taskId !== null || !form.jobId}
                   value={form.taskId ?? pickedTaskId ?? ""}
                   onChange={(e) => selectTask(tasks.find((t) => t.TASK_ID === Number(e.target.value)))}>
                   {form.taskId !== null ? (
                     <option value={form.taskId}>{form.title}</option>
                   ) : (
                     <>
-                      <option value="">{form.moduleId ? "Select Task" : "Select a job first"}</option>
+                      <option value="">{form.jobId ? "Select Task" : "Select a job first"}</option>
                       {tasks.map((t) => (
                         <option key={t.TASK_ID} value={t.TASK_ID} disabled={isAssigned(t.TASK_ID)}>
                           {t.TASK_TITLE}{isAssigned(t.TASK_ID) ? " (already assigned)" : ""}
@@ -522,7 +516,7 @@ const SelfAssignment: React.FC = () => {
                   )}
                 </select>
                 {form.taskId === null && (
-                  <button type="button" className={`${cls.btnDetails} ${cls.btnSm}`} disabled={!form.moduleId}
+                  <button type="button" className={`${cls.btnDetails} ${cls.btnSm}`} disabled={!form.jobId}
                     onClick={() => setIsTaskModalOpen(true)}>
                     <Plus size={14} className="mr-[5px]" />
                     Add Task
@@ -552,14 +546,14 @@ const SelfAssignment: React.FC = () => {
         </Modal>
       )}
 
-      {isTaskModalOpen && form?.projectId && form.moduleId && (
+      {isTaskModalOpen && form?.domainId && form.jobId && (
         <TaskModal
           instId={instId}
           divId={DIV_ID}
-          projectId={form.projectId}
-          moduleId={form.moduleId}
-          projectName={projectLabel(form.projectId)}
-          moduleName={modules.find((m) => m.MODULE_ID === form.moduleId)?.MODULE_NAME ?? String(form.moduleId)}
+          domainId={form.domainId}
+          jobId={form.jobId}
+          domainName={domainLabel(form.domainId)}
+          jobName={jobs.find((j) => j.JOB_ID === form.jobId)?.JOB_NAME ?? String(form.jobId)}
           existingTasks={tasks}
           onClose={() => setIsTaskModalOpen(false)}
           onAdded={(list, added) => {
@@ -574,12 +568,12 @@ const SelfAssignment: React.FC = () => {
         <WorkHistoryModal
           instId={instId}
           divId={DIV_ID}
-          projectId={history.PROJECT_ID}
-          moduleId={history.MODULE_ID}
+          domainId={history.DOMAIN_ID}
+          jobId={history.JOB_ID}
           taskId={history.TASK_ID}
           taskTitle={history.TASK_TITLE}
-          projectName={projectLabel(history.PROJECT_ID)}
-          moduleName={moduleLabel(history.PROJECT_ID, history.MODULE_ID)}
+          domainName={domainLabel(history.DOMAIN_ID)}
+          jobName={jobLabel(history.DOMAIN_ID, history.JOB_ID)}
           employees={history.employees}
           initialEmpId={history.employees.find((e) => isMe(e.EMP_ID))?.EMP_ID ?? ""}
           empLabel={empLabel}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useLocation } from "react-router-dom";
-import { fetchProjectList, type ProjectItem } from "../../api/ProjectApiService";
+import { fetchDomainList, type DomainItem } from "../../api/DomainApiService";
 import {
   fetchInstitutionList,
   type InstitutionData,
@@ -18,7 +18,7 @@ const TaskApprover: React.FC = () => {
     return savedInstId ? Number(savedInstId) : 1;
   });
 
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [domains, setDomains] = useState<DomainItem[]>([]);
 
   const location = useLocation();
   const path = location.pathname.replace("/", "");
@@ -59,23 +59,23 @@ const TaskApprover: React.FC = () => {
     sessionStorage.setItem("inst_id", String(instId));
   };
 
-  // ---------- projects ----------
+  // ---------- domains ----------
 
   useEffect(() => {
     if (selectedinstId === 0) {
-      setProjects([]);
+      setDomains([]);
       return;
     }
     (async () => {
       try {
-        const data = await fetchProjectList({
+        const data = await fetchDomainList({
           inst_id: selectedinstId,
           div_id: DEFAULT_DIV_ID,
         });
-        setProjects(data);
+        setDomains(data);
       } catch (error) {
-        console.error("Failed to fetch projects", error);
-        setProjects([]);
+        console.error("Failed to fetch domains", error);
+        setDomains([]);
       }
     })();
   }, [selectedinstId]);
@@ -121,7 +121,7 @@ const TaskApprover: React.FC = () => {
       <TaskStatusBoard
         instId={selectedinstId}
         divId={DEFAULT_DIV_ID}
-        projects={projects}
+        domains={domains}
       />
     </div>
   );

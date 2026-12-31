@@ -6,8 +6,8 @@ import { CheckCircle2, Clock, History, Hourglass, Lock, RotateCcw } from "lucide
 import Loader from "../../components/Loader/Loader";
 import WorkHistoryModal, { type HistoryEmployee } from "./WorkHistoryModal";
 import { Modal, cls } from "./taskUi";
-import type { ProjectItem } from "../../api/ProjectApiService";
-import { getPrjmodule } from "../../api/ModuleApiService";
+import type { DomainItem } from "../../api/DomainApiService";
+import { getJobByDomain, type JobResponse } from "../../api/JobApiService";
 import { fetchStaffDetails, type StaffDetailsRow } from "../../api/TransactionApiService";
 import {
   bulkUpdateTaskStatus,
@@ -17,16 +17,6 @@ import {
 } from "../../api/TaskAssignApiServices";
 
 // ─── Look & feel ────────────────────────────────────────────────────────────────
-
-// const badgeBase =
-//   "inline-flex items-center justify-center gap-1 min-w-[95px] px-3 py-1 rounded-full text-[13px] font-semibold border";
-// const badge = {
-//   green: `${badgeBase} bg-[#e8f7ee] text-[#166534] border-[#b7e4c7]`,
-//   yellow: `${badgeBase} bg-[#fff7d6] text-[#9a6700] border-[#f3d98b]`,
-//   blue: `${badgeBase} bg-[#e6f1fe] text-[#1d4ed8] border-[#bfdbfe]`,
-//   red: `${badgeBase} bg-[#fdecec] text-[#b42318] border-[#f5b5b0]`,
-//   gray: `${badgeBase} bg-gray-100 text-gray-700 border-gray-300`,
-// };
 
 const badgeBase = "text-[13px] font-semibold";
 const badge = {
@@ -73,42 +63,38 @@ const td = "px-2.5 py-2 text-center align-middle border-b border-[#e3e6ea]";
 interface Filters {
   fromDate: string;
   toDate: string;
-  projectId: string;
-  moduleId: string;
+  domainId: string;
+  jobId: string;
   taskId: string;
   empId: string;
   allocation: "" | "S" | "A"; // S = self, A = approver
 }
-const emptyFilters: Filters = { fromDate: "", toDate: "", projectId: "", moduleId: "", taskId: "", empId: "",allocation: "" };
-
-interface ModuleOption {
-  MODULE_ID: number;
-  MODULE_NAME: string;
-}
+const emptyFilters: Filters = { fromDate: "", toDate: "", domainId: "", jobId: "", taskId: "", empId: "", allocation: "" };
 
 const TASK_ID_DEBOUNCE_MS = 400;
 
-const rowKey = (r: TaskStatusBoardRow) => `${r.PROJECT_ID}-${r.MODULE_ID}-${r.TASK_ID}-${r.EMP_ID}`;
+const rowKey = (r: TaskStatusBoardRow) => `${r.DOMAIN_ID}-${r.JOB_ID}-${r.TASK_ID}-${r.EMP_ID}`;
 const fmt = (s?: string) => (s ? s.slice(0, 10).split("-").reverse().join("-") : "");
 
 const isSelf = (r: TaskStatusBoardRow) =>
   (r.TASK_ASSIGNED_BY ?? "").trim().toLowerCase() === (r.EMP_ID ?? "").trim().toLowerCase();
+
 // ─── Component ──────────────────────────────────────────────────────────────────
 
 interface Props {
   instId: number;
   divId: number;
-  projects: ProjectItem[];
+  domains: DomainItem[];
   statusSlot?: HTMLElement | null;
 }
 
-const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot }) => {
+const TaskStatusBoard: React.FC<Props> = ({ instId, divId, domains, statusSlot }) => {
   const staffId = sessionStorage.getItem("StaffId") || "";
 
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [taskIdApplied, setTaskIdApplied] = useState("");
 
-  const [modules, setModules] = useState<ModuleOption[]>([]);
+  const [jobs, setJobs] = useState<JobResponse[]>([]);
   const [staff, setStaff] = useState<StaffDetailsRow[]>([]);
 
   const [rows, setRows] = useState<TaskStatusBoardRow[]>([]);
@@ -123,12 +109,12 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
   const [confirmBulk, setConfirmBulk] = useState(false);
 
   const [view, setView] = useState<{
-    projectId: number;
-    moduleId: number;
+    domainId: number;
+    jobId: number;
     taskId: number;
     taskTitle: string;
-    projectName: string;
-    moduleName: string;
+    domainName: string;
+    jobName: string;
     empId: string;
     employees: HistoryEmployee[];
   } | null>(null);
@@ -158,8 +144,8 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
       const data = await listTaskStatusBoard({
         INST_ID: instId,
         DIV_ID: divId,
-        PROJECT_ID: filters.projectId ? Number(filters.projectId) : null,
-        MODULE_ID: filters.moduleId ? Number(filters.moduleId) : null,
+        DOMAIN_ID: filters.domainId ? Number(filters.domainId) : null,
+        JOB_ID: filters.jobId ? Number(filters.jobId) : null,
         TASK_ID: taskIdApplied ? Number(taskIdApplied) : null,
         EMP_ID: filters.empId || null,
         FROM_DATE: filters.fromDate || null,
@@ -183,7 +169,7 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     instId, divId,
-    filters.fromDate, filters.toDate, filters.projectId, filters.moduleId,
+    filters.fromDate, filters.toDate, filters.domainId, filters.jobId,
     filters.empId, taskIdApplied,
   ]);
 
@@ -204,16 +190,16 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
   }, [instId, divId]);
 
   useEffect(() => {
-    setModules([]);
-    if (!filters.projectId) return;
+    setJobs([]);
+    if (!filters.domainId) return;
     let cancelled = false;
-    getPrjmodule({ INST_ID: instId, DIV_ID: divId, PROJECT_ID: Number(filters.projectId) })
-      .then((m) => !cancelled && setModules(m as unknown as ModuleOption[]))
-      .catch(() => !cancelled && setModules([]));
+    getJobByDomain({ INST_ID: instId, DIV_ID: divId, DOMAIN_ID: Number(filters.domainId) })
+      .then((j) => !cancelled && setJobs(j))
+      .catch(() => !cancelled && setJobs([]));
     return () => {
       cancelled = true;
     };
-  }, [instId, divId, filters.projectId]);
+  }, [instId, divId, filters.domainId]);
 
   // ─── Derived data ───────────────────────────────────────────────────────────
 
@@ -265,18 +251,18 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
     const employees: HistoryEmployee[] = rows
       .filter(
         (x) =>
-          x.PROJECT_ID === r.PROJECT_ID &&
-          x.MODULE_ID === r.MODULE_ID &&
+          x.DOMAIN_ID === r.DOMAIN_ID &&
+          x.JOB_ID === r.JOB_ID &&
           x.TASK_ID === r.TASK_ID,
       )
       .map((x) => ({ EMP_ID: x.EMP_ID, TASK_STATUS: x.ASSIGN_STATUS }));
     setView({
-      projectId: r.PROJECT_ID,
-      moduleId: r.MODULE_ID,
+      domainId: r.DOMAIN_ID,
+      jobId: r.JOB_ID,
       taskId: r.TASK_ID,
       taskTitle: r.TASK_TITLE,
-      projectName: r.PROJECT_NAME,
-      moduleName: r.MODULE_NAME,
+      domainName: r.PROJECT_NAME,
+      jobName: r.MODULE_NAME,
       empId: r.EMP_ID,
       employees,
     });
@@ -303,8 +289,8 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
         Items: rows
           .filter((r) => selected.has(rowKey(r)))
           .map((r) => ({
-            PROJECT_ID: r.PROJECT_ID,
-            MODULE_ID: r.MODULE_ID,
+            DOMAIN_ID: r.DOMAIN_ID,
+            JOB_ID: r.JOB_ID,
             TASK_ID: r.TASK_ID,
             EMP_ID: r.EMP_ID,
           })),
@@ -372,29 +358,24 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-[repeat(6,minmax(0,1fr))_auto] items-end">
           <div>
             <label className={label}>Domain</label>
-            <select className={input} value={filters.projectId}
-              onChange={(e) => set({ projectId: e.target.value, moduleId: "" })}>
+            <select className={input} value={filters.domainId}
+              onChange={(e) => set({ domainId: e.target.value, jobId: "" })}>
               <option value="">All</option>
-              {projects.map((p) => (
-                <option key={p.project_id} value={p.project_id}>{p.project_name}</option>
+              {domains.map((d) => (
+                <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>
               ))}
             </select>
           </div>
           <div>
             <label className={label}>Job</label>
-            <select className={input} value={filters.moduleId} disabled={!filters.projectId}
-              onChange={(e) => set({ moduleId: e.target.value })}>
-              <option value="">{filters.projectId ? "All" : "Select domain first"}</option>
-              {modules.map((m) => (
-                <option key={m.MODULE_ID} value={m.MODULE_ID}>{m.MODULE_NAME}</option>
+            <select className={input} value={filters.jobId} disabled={!filters.domainId}
+              onChange={(e) => set({ jobId: e.target.value })}>
+              <option value="">{filters.domainId ? "All" : "Select domain first"}</option>
+              {jobs.map((j) => (
+                <option key={j.JOB_ID} value={j.JOB_ID}>{j.JOB_NAME}</option>
               ))}
             </select>
           </div>
-          {/* <div>
-            <label className={label}>Task ID</label>
-            <input type="number" min={1} className={input} placeholder="Any" value={filters.taskId}
-              onChange={(e) => set({ taskId: e.target.value })} />
-          </div> */}
           <div>
             <label className={label}>Employee</label>
             <select className={input} value={filters.empId} onChange={(e) => set({ empId: e.target.value })}>
@@ -480,17 +461,16 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={13} className={`${td} opacity-70`}>Loading...</td></tr>
+              <tr><td colSpan={10} className={`${td} opacity-70`}>Loading...</td></tr>
             ) : visible.length === 0 ? (
               <tr>
-                <td colSpan={13} className={`${td} opacity-70`}>
+                <td colSpan={10} className={`${td} opacity-70`}>
                   {`No ${STATUS_META[active].label.toLowerCase()} tasks for these filters.`}
                 </td>
               </tr>
             ) : (
               visible.map((r, i) => {
                 const k = rowKey(r);
-                //const v = r.VERIFY_STATUS ? VERIFY_META[r.VERIFY_STATUS] : null;
                 return (
                   <tr key={k} className={selected.has(k) ? "bg-[#f0f8ff]" : "hover:bg-[#fafbfc]"}>
                     <td className={td}>
@@ -500,7 +480,6 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
                     <td className={td}>{i + 1}</td>
                     <td className={td}>{r.PROJECT_SNAME}</td>
                     <td className={td}>{r.MODULE_SNAME}</td>
-                    {/* <td className={td}>{r.TASK_ID}</td> */}
                     <td className={`${td} min-w-[180px] max-w-[280px] break-words`}>{r.TASK_TITLE}</td>
                     <td className={td}>{staffName(r.EMP_ID)}</td>
                     <td className={`${td} whitespace-nowrap`}>{fmt(r.ASSIGNED_DATE)}</td>
@@ -510,25 +489,6 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
                       </span>
                     </td>
                     <td className={`${td} tabular-nums`}>{Number(r.HOURS_LOGGED).toFixed(2)}</td>
-                    {/* <td className={td}>
-                      {v ? (
-                        <>
-                          <span className={v.cls}>{v.label}</span>
-                          <div className="mt-0.5 text-[11px] text-gray-500">
-                            {r.VERIFIED_COUNT}/{r.ENTRY_COUNT} verified
-                            {r.REJECTED_COUNT > 0 && ` · ${r.REJECTED_COUNT} rejected`}
-                          </div>
-                        </>
-                      ) : (
-                        <span className="text-xs text-gray-400">No entries</span>
-                      )}
-                    </td>
-                    <td className={td}>
-                      <span className={STATUS_META[r.ASSIGN_STATUS]?.badge ?? badge.gray}>
-                        {r.ASSIGN_STATUS === "C" && <Lock size={12} />}
-                        {STATUS_META[r.ASSIGN_STATUS]?.label ?? r.ASSIGN_STATUS}
-                      </span>
-                    </td> */}
                     <td className={td}>
                       <button
                         type="button"
@@ -679,12 +639,12 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, projects, statusSlot 
         <WorkHistoryModal
           instId={instId}
           divId={divId}
-          projectId={view.projectId}
-          moduleId={view.moduleId}
+          domainId={view.domainId}
+          jobId={view.jobId}
           taskId={view.taskId}
           taskTitle={view.taskTitle}
-          projectName={view.projectName}
-          moduleName={view.moduleName}
+          domainName={view.domainName}
+          jobName={view.jobName}
           employees={view.employees}
           initialEmpId={view.empId}
           empLabel={staffName}
