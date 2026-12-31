@@ -38,7 +38,7 @@ interface Props {
 }
 
 const ENTRY_HEADERS = [
-  "S.No", "Date", "Task Type", "From", "To", "Hours", "Work Done", "Remarks",
+  "S.No", "Date", "Task", "From", "To", "Hours", "Work Done", "Remarks",
 ];
 
 const WorkHistoryModal: React.FC<Props> = ({

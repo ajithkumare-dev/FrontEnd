@@ -233,11 +233,11 @@ export type TaskStatusBoardRequest = {
 
 export interface TaskStatusBoardRow {
   DOMAIN_ID: number;
-  PROJECT_NAME: string; // name fields are unchanged in the C# TaskStatusBoardRow
-  PROJECT_SNAME: string;
+  DOMAIN_NAME: string; // name fields are unchanged in the C# TaskStatusBoardRow
+  DOMAIN_SNAME: string;
   JOB_ID: number;
-  MODULE_NAME: string;
-  MODULE_SNAME: string;
+  JOB_NAME: string;
+  JOB_SNAME: string;
   TASK_ID: number;
   TASK_TITLE: string;
   EMP_ID: string;

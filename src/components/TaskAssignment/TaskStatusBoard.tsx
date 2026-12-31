@@ -261,8 +261,8 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, domains, statusSlot }
       jobId: r.JOB_ID,
       taskId: r.TASK_ID,
       taskTitle: r.TASK_TITLE,
-      domainName: r.PROJECT_NAME,
-      jobName: r.MODULE_NAME,
+      domainName: r.DOMAIN_NAME,
+      jobName: r.JOB_NAME,
       empId: r.EMP_ID,
       employees,
     });
@@ -478,8 +478,8 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, domains, statusSlot }
                         checked={selected.has(k)} onChange={() => toggleOne(k)} />
                     </td>
                     <td className={td}>{i + 1}</td>
-                    <td className={td}>{r.PROJECT_SNAME}</td>
-                    <td className={td}>{r.MODULE_SNAME}</td>
+                    <td className={td}>{r.DOMAIN_SNAME}</td>
+                    <td className={td}>{r.JOB_SNAME}</td>
                     <td className={`${td} min-w-[180px] max-w-[280px] break-words`}>{r.TASK_TITLE}</td>
                     <td className={td}>{staffName(r.EMP_ID)}</td>
                     <td className={`${td} whitespace-nowrap`}>{fmt(r.ASSIGNED_DATE)}</td>
@@ -542,7 +542,7 @@ const TaskStatusBoard: React.FC<Props> = ({ instId, divId, domains, statusSlot }
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 truncate">
-                      {r.PROJECT_NAME} <span className="text-gray-300">/</span> {r.MODULE_NAME}
+                      {r.DOMAIN_NAME} <span className="text-gray-300">/</span> {r.JOB_NAME}
                     </div>
                     <h3 className="mt-0.5 text-sm font-semibold text-slate-800 break-words">
                       {r.TASK_TITLE}

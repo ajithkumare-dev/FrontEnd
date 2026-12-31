@@ -226,8 +226,7 @@ const Domain: React.FC = () => {
   const [confirm, setConfirm] = useState<ConfirmState>(null);
 
   const location = useLocation();
-  //const path = location.pathname.replace("/", "");
-  const path = "project";
+  const path = location.pathname.replace("/", "");
 
   // ─── Institutions ────────────────────────────────────────────────────────────
 

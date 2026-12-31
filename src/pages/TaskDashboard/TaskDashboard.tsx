@@ -18,15 +18,15 @@ const STATUS = [
 ];
 const statusName = (id: string) => STATUS.find((s) => s.id === id)?.name ?? id;
 
-type Key = "project" | "module" | "emp" | "alloc" | "status";
+type Key = "domain" | "job" | "emp" | "alloc" | "status";
 type Picks = Partial<Record<Key, string>>;
 
 const allocOf = (r: TaskStatusBoardRow) =>
   (r.TASK_ASSIGNED_BY ?? "").trim().toLowerCase() === (r.EMP_ID ?? "").trim().toLowerCase() ? "Self" : "Approver";
 
 const valueOf: Record<Key, (r: TaskStatusBoardRow) => string> = {
-  project: (r) => String(r.PROJECT_ID),
-  module: (r) => `${r.PROJECT_ID}-${r.MODULE_ID}`,
+  domain: (r) => String(r.DOMAIN_ID),
+  job: (r) => `${r.DOMAIN_ID}-${r.JOB_ID}`,
   emp: (r) => r.EMP_ID,
   alloc: allocOf,
   status: (r) => r.WORK_STATUS,
@@ -122,7 +122,7 @@ const path = location.pathname.replace("/", "");
 
   const kpis = [
     { label: "Assignments", value: data.length },
-    { label: "Unique tasks", value: new Set(data.map((r) => `${r.PROJECT_ID}-${r.MODULE_ID}-${r.TASK_ID}`)).size },
+    { label: "Unique tasks", value: new Set(data.map((r) => `${r.DOMAIN_ID}-${r.JOB_ID}-${r.TASK_ID}`)).size },
     { label: "Employees", value: new Set(data.map((r) => r.EMP_ID)).size },
     { label: "Pending", value: data.filter((r) => r.WORK_STATUS === "P").length },
     { label: "In progress", value: data.filter((r) => r.WORK_STATUS === "I").length },
@@ -143,8 +143,8 @@ const path = location.pathname.replace("/", "");
     { name: "Not submitted", color: "#9aa4b2", value: sum(data, (r) => r.NOT_SUBMITTED_COUNT) },
   ];
 
-  const domains = groupBy(apply("project"), "project", (r) => r.PROJECT_SNAME || r.PROJECT_NAME);
-  const jobs = groupBy(apply("module"), "module", (r) => `${r.MODULE_SNAME || r.MODULE_NAME} (${r.PROJECT_SNAME})`);
+  const domains = groupBy(apply("domain"), "domain", (r) => r.DOMAIN_SNAME || r.DOMAIN_NAME);
+  const jobs = groupBy(apply("job"), "job", (r) => `${r.JOB_SNAME || r.JOB_NAME} (${r.DOMAIN_SNAME})`);
   const employees = groupBy(apply("emp"), "emp", (r) => staffName(r.EMP_ID));
 
   const trend = Object.entries(
@@ -198,8 +198,8 @@ const path = location.pathname.replace("/", "");
     if (!data.length) return toast.warning("No data to export");
     exportCSV(
       data.map((r) => ({
-        Domain: r.PROJECT_NAME,
-        Job: r.MODULE_NAME,
+        Domain: r.DOMAIN_NAME,
+        Job: r.JOB_NAME,
         Task: r.TASK_TITLE,
         Employee: staffName(r.EMP_ID),
         Allocation: allocOf(r),
@@ -236,8 +236,8 @@ const path = location.pathname.replace("/", "");
           <option value={0}>Select Institution</option>
           {insts.map((i) => <option key={i.inst_id} value={i.inst_id}>{i.comp_name_display}</option>)}
         </select>
-        {slicer("project", "Domain", (r) => r.PROJECT_NAME)}
-        {slicer("module", "Job", (r) => `${r.MODULE_NAME} (${r.PROJECT_SNAME})`)}
+        {slicer("domain", "Domain", (r) => r.DOMAIN_NAME)}
+        {slicer("job", "Job", (r) => `${r.JOB_NAME} (${r.DOMAIN_SNAME})`)}
         {slicer("emp", "Employee", (r) => staffName(r.EMP_ID))}
         {slicer("alloc", "Allocation", allocOf)}
         {slicer("status", "Status", (r) => statusName(r.WORK_STATUS))}
@@ -276,8 +276,8 @@ const path = location.pathname.replace("/", "");
             <Card title="Allocation">{donut(allocData, "alloc")}</Card>
             <Card title="Timesheet verification (entries)">{donut(verifyData)}</Card>
 
-            <Card title="Tasks by domain" height={barHeight(domains.length)}>{stacked(domains, "project")}</Card>
-            <Card title="Tasks by job" height={barHeight(jobs.length)}>{stacked(jobs, "module")}</Card>
+            <Card title="Tasks by domain" height={barHeight(domains.length)}>{stacked(domains, "domain")}</Card>
+            <Card title="Tasks by job" height={barHeight(jobs.length)}>{stacked(jobs, "job")}</Card>
             <Card title="Tasks by employee" height={barHeight(employees.length)}>{stacked(employees, "emp")}</Card>
 
             <Card title="Assigned trend" wide>
@@ -322,9 +322,9 @@ const path = location.pathname.replace("/", "");
               </thead>
               <tbody>
                 {data.map((r) => (
-                  <tr key={`${r.PROJECT_ID}-${r.MODULE_ID}-${r.TASK_ID}-${r.EMP_ID}`} className="border-t border-[#e3e6ea]">
-                    <td className="px-2.5 py-2">{r.PROJECT_SNAME}</td>
-                    <td className="px-2.5 py-2">{r.MODULE_SNAME}</td>
+                  <tr key={`${r.DOMAIN_ID}-${r.JOB_ID}-${r.TASK_ID}-${r.EMP_ID}`} className="border-t border-[#e3e6ea]">
+                    <td className="px-2.5 py-2">{r.DOMAIN_SNAME}</td>
+                    <td className="px-2.5 py-2">{r.JOB_SNAME}</td>
                     <td className="px-2.5 py-2">{r.TASK_TITLE}</td>
                     <td className="px-2.5 py-2">{staffName(r.EMP_ID)}</td>
                     <td className="px-2.5 py-2">{allocOf(r)}</td>

@@ -7,10 +7,10 @@ const CONTROLLER = "TimeSheet";
 export interface ActTimesheetItem {
   activity_id: number | null; // null = not saved yet
   timesheet_id: string | null;
-  project_id: number;
-  project_name: string;
-  module_id: number;
-  module_name: string;
+  domain_id: number;
+  domain_name: string;
+  job_id: number;
+  job_name: string;
   task_type_id: number;
   task_type_name: string;
   start_time: string; // HH:mm
@@ -25,8 +25,8 @@ export const fetchTimesheet = (inst_id: number, div_id: number, emp_id: string, 
   callList<ActTimesheetItem>(CONTROLLER, "GetTimesheet", { inst_id, div_id, emp_id, activity_date });
 
 export interface SaveTimesheetRow {
-  project_id: number;
-  module_id: number;
+  domain_id: number;
+  job_id: number;
   activity_id: number | null;
   timesheet_id: string | null;
   task_type_id: number;

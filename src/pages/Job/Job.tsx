@@ -165,8 +165,7 @@ const statusText = (status: string) =>
 
 const Job: React.FC = () => {
   const location = useLocation();
-  //const path = location.pathname.replace("/", "");
-  const path = "module";
+  const path = location.pathname.replace("/", "");
 
   const [insts, setInsts] = useState<InstitutionData[]>([]);
   const [selectedinstId, setSelectedinstId] = useState<number>(() => {
