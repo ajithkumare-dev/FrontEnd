@@ -18,8 +18,8 @@ const todayStr = () => {
 const day = (s?: string) => (s || "").slice(0, 10);
 const fmt = (s?: string) => day(s).split("-").reverse().join("-");
 const hhmm = (s?: string) => (s || "").slice(0, 5);
-const taskKey = (t: ActMyTask) => `${t.project_id}-${t.module_id}-${t.task_id}`;
-const keyOf = (t: ActMyTask) => ({ project_id: t.project_id, module_id: t.module_id, task_id: t.task_id });
+const taskKey = (t: ActMyTask) => `${t.domain_id}-${t.job_id}-${t.task_id}`;
+const keyOf = (t: ActMyTask) => ({ domain_id: t.domain_id, job_id: t.job_id, task_id: t.task_id });
 const isLocked = (t: ActMyTask) => t.lock_status === LOCKED_TASK_STATUS;
 
 type Draft = { start_time: string; end_time: string; description: string };
@@ -99,7 +99,7 @@ const AssignedTaskEntry: React.FC = () => {
   };
 
   const getEntries = (t: ActMyTask) =>
-    fetchActTaskEntries(instId, divId, staffId, t.project_id, t.module_id, t.task_id);
+    fetchActTaskEntries(instId, divId, staffId, t.domain_id, t.job_id, t.task_id);
 
   useEffect(() => {
     if (instId && divId && staffId) loadTasks();
@@ -284,8 +284,8 @@ const AssignedTaskEntry: React.FC = () => {
             const off = locked || saving;
             return (
               <div key={k} className={`${grid} px-2.5 py-2.5 border-b border-[#e3e6ea] text-sm`}>
-                <div><span className={mobileLabel}>Domain</span>{t.project_name}</div>
-                <div><span className={mobileLabel}>Job</span>{t.module_name}</div>
+                <div><span className={mobileLabel}>Domain</span>{t.domain_name}</div>
+                <div><span className={mobileLabel}>Job</span>{t.job_name}</div>
                 <div className="col-span-2 lg:col-span-1 font-semibold break-words">
                   <span className={mobileLabel}>Task</span>{t.task_title}
                 </div>
@@ -336,163 +336,163 @@ const AssignedTaskEntry: React.FC = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-3 sm:p-5">
-            <div className="rounded-xl border border-[#e3e6ea] bg-[#f5f7f9] p-3 sm:p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1 text-sm text-slate-800">
-                  <div className="flex flex-wrap gap-x-6 gap-y-1">
-                    <div><span className="text-gray-500">Domain : </span><b>{viewTask.project_name}</b></div>
-                    <div><span className="text-gray-500">Job : </span><b>{viewTask.module_name}</b></div>
+              <div className="rounded-xl border border-[#e3e6ea] bg-[#f5f7f9] p-3 sm:p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1 text-sm text-slate-800">
+                    <div className="flex flex-wrap gap-x-6 gap-y-1">
+                      <div><span className="text-gray-500">Domain : </span><b>{viewTask.domain_name}</b></div>
+                      <div><span className="text-gray-500">Job : </span><b>{viewTask.job_name}</b></div>
+                    </div>
+                    <div className="break-words"><span className="text-gray-500">Task : </span><b>{viewTask.task_title}</b></div>
                   </div>
-                  <div className="break-words"><span className="text-gray-500">Task : </span><b>{viewTask.task_title}</b></div>
+                  {isLocked(viewTask) ? (
+                    <span className="rounded-full border border-[#b7e4c7] bg-[#e8f7ee] px-3 py-1.5 text-[13px] font-semibold text-[#166534]">
+                      {taskStatusLabel(viewTask.task_status)}
+                    </span>
+                  ) : (
+                    <select aria-label="Task status"
+                      className="h-[32px] min-w-[170px] rounded-full border border-[#bfdbfe] bg-white px-3 text-[13px] font-semibold text-slate-700 disabled:bg-gray-100"
+                      value={viewTask.task_status || "P"}
+                      disabled={saving || entriesLoading || !entries.length}
+                      title={entries.length ? "Change task status" : "Add an entry before changing the status"}
+                      onChange={(e) => changeStatus(e.target.value as TaskStatus)}>
+                      {TASK_STATUS_OPTIONS.map((s) => (
+                        <option key={s.code} value={s.code}
+                          disabled={s.code === "P" && (viewTask.task_status || "P") !== "P"}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
-                {isLocked(viewTask) ? (
-                  <span className="rounded-full border border-[#b7e4c7] bg-[#e8f7ee] px-3 py-1.5 text-[13px] font-semibold text-[#166534]">
-                    {taskStatusLabel(viewTask.task_status)}
-                  </span>
-                ) : (
-                  <select aria-label="Task status"
-                    className="h-[32px] min-w-[170px] rounded-full border border-[#bfdbfe] bg-white px-3 text-[13px] font-semibold text-slate-700 disabled:bg-gray-100"
-                    value={viewTask.task_status || "P"}
-                    disabled={saving || entriesLoading || !entries.length}
-                    title={entries.length ? "Change task status" : "Add an entry before changing the status"}
-                    onChange={(e) => changeStatus(e.target.value as TaskStatus)}>
-                    {TASK_STATUS_OPTIONS.map((s) => (
-                      <option key={s.code} value={s.code}
-                        disabled={s.code === "P" && (viewTask.task_status || "P") !== "P"}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
+
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                  <Stat label="Total Hours">{shownHours.toFixed(2)} h</Stat>
+                  <Stat label="Entries">{entriesLoading ? "–" : shownEntries.length}</Stat>
+                  <Stat label="Progress">
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200">
+                        <div className="h-full bg-[#24a7f8]" style={{ width: `${viewTask.completion_pct ?? 0}%` }} />
+                      </div>
+                      <span className="text-xs">{viewTask.completion_pct ?? 0}%</span>
+                    </div>
+                  </Stat>
+                  <Stat label="Assigned">{fmt(viewTask.assigned_date) || "–"}</Stat>
+                  <Stat label="Assigned By">{viewTask.task_assigned_by || "–"}</Stat>
+                </div>
+              </div>
+
+              <div className="my-3 flex flex-wrap items-center gap-2 text-sm">
+                <label htmlFor="view-date" className="font-semibold text-gray-700">Date</label>
+                <input id="view-date" type="date" className={`${input} !w-[170px]`} max={todayStr()} value={dateFilter}
+                  onChange={(e) => { setDateFilter(e.target.value); setEditId(null); }} />
+                {dateFilter && (
+                  <button type="button" className={plain} onClick={() => setDateFilter("")}>Show all dates</button>
                 )}
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-                <Stat label="Total Hours">{shownHours.toFixed(2)} h</Stat>
-                <Stat label="Entries">{entriesLoading ? "–" : shownEntries.length}</Stat>
-                <Stat label="Progress">
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200">
-                      <div className="h-full bg-[#24a7f8]" style={{ width: `${viewTask.completion_pct ?? 0}%` }} />
-                    </div>
-                    <span className="text-xs">{viewTask.completion_pct ?? 0}%</span>
-                  </div>
-                </Stat>
-                <Stat label="Assigned">{fmt(viewTask.assigned_date) || "–"}</Stat>
-                <Stat label="Assigned By">{viewTask.task_assigned_by || "–"}</Stat>
-              </div>
-            </div>
-
-            <div className="my-3 flex flex-wrap items-center gap-2 text-sm">
-              <label htmlFor="view-date" className="font-semibold text-gray-700">Date</label>
-              <input id="view-date" type="date" className={`${input} !w-[170px]`} max={todayStr()} value={dateFilter}
-                onChange={(e) => { setDateFilter(e.target.value); setEditId(null); }} />
-              {dateFilter && (
-                <button type="button" className={plain} onClick={() => setDateFilter("")}>Show all dates</button>
-              )}
-            </div>
-
-            <div className="overflow-x-auto rounded-lg border border-[#e3e6ea]">
-              <table className="w-full min-w-[720px] text-sm border-collapse">
-                <thead className="bg-[#f5f7f9]">
-                  <tr>
-                    {["S.No", "Date", "From", "To", "Hours", "Work Done", "Action"].map((h) => (
-                      <th key={h} className={cell}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {shownEntries.length === 0 && (
+              <div className="overflow-x-auto rounded-lg border border-[#e3e6ea]">
+                <table className="w-full min-w-[720px] text-sm border-collapse">
+                  <thead className="bg-[#f5f7f9]">
                     <tr>
-                      <td colSpan={7} className="p-5 text-center text-gray-500">
-                        {entriesLoading ? "Loading…" : dateFilter ? "No entries on this date." : "No work logged yet."}
-                      </td>
+                      {["S.No", "Date", "From", "To", "Hours", "Work Done", "Action"].map((h) => (
+                        <th key={h} className={cell}>{h}</th>
+                      ))}
                     </tr>
-                  )}
-                  {shownEntries.map((r, i) => {
-                    const editing = editId === r.entry_id;
-                    const canModify = !isLocked(viewTask) && day(r.activity_date) === todayStr();
-                    return (
-                      <tr key={r.entry_id} className="hover:bg-[#fafbfc]">
-                        <td className={cell}>{i + 1}</td>
-                        <td className={`${cell} whitespace-nowrap`}>{fmt(r.activity_date)}</td>
-                        <td className={cell}>
-                          {editing ? (
-                            <input type="time" aria-label="From" className={input} value={edit.start_time}
-                              onChange={(e) => setEdit({ ...edit, start_time: e.target.value })} />
-                          ) : hhmm(r.start_time)}
-                        </td>
-                        <td className={cell}>
-                          {editing ? (
-                            <input type="time" aria-label="To" className={input} value={edit.end_time}
-                              onChange={(e) => setEdit({ ...edit, end_time: e.target.value })} />
-                          ) : hhmm(r.end_time)}
-                        </td>
-                        <td className={cell}>{Number(r.total_hours).toFixed(2)}</td>
-                        <td className={`${cell} break-words`}>
-                          {editing ? (
-                            <input type="text" aria-label="Description" className={input} maxLength={1000}
-                              value={edit.description}
-                              onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
-                          ) : r.entry_task_description}
-                        </td>
-                        <td className={cell}>
-                          {!canModify ? "-" : editing ? (
-                            <div className="flex justify-center gap-1.5">
-                              <button type="button" className={primary} disabled={saving} onClick={() => updateEntry(r)}>Update</button>
-                              <button type="button" className={plain} onClick={() => setEditId(null)}>Cancel</button>
-                            </div>
-                          ) : (
-                            <div className="flex justify-center gap-1.5">
-                              <button type="button" className={primary} aria-label="Edit entry" disabled={saving}
-                                onClick={() => {
-                                  setEditId(r.entry_id);
-                                  setEdit({
-                                    start_time: hhmm(r.start_time),
-                                    end_time: hhmm(r.end_time),
-                                    description: r.entry_task_description || "",
-                                  });
-                                }}>
-                                <Pencil size={14} /> Edit
-                              </button>
-                              <button type="button" className={danger} aria-label="Delete entry" disabled={saving}
-                                onClick={() => deleteEntry(r)}>
-                                <Trash2 size={14} /> Delete
-                              </button>
-                            </div>
-                          )}
+                  </thead>
+                  <tbody>
+                    {shownEntries.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="p-5 text-center text-gray-500">
+                          {entriesLoading ? "Loading…" : dateFilter ? "No entries on this date." : "No work logged yet."}
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-                {shownEntries.length > 0 && (
-                  <tfoot>
-                    <tr className="bg-[#f5f7f9] font-semibold">
-                      <td colSpan={4} className="px-2.5 py-2 text-right">Total Hours</td>
-                      <td className="px-2.5 py-2 text-center">{shownHours.toFixed(2)}</td>
-                      <td colSpan={2} />
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
+                    )}
+                    {shownEntries.map((r, i) => {
+                      const editing = editId === r.entry_id;
+                      const canModify = !isLocked(viewTask) && day(r.activity_date) === todayStr();
+                      return (
+                        <tr key={r.entry_id} className="hover:bg-[#fafbfc]">
+                          <td className={cell}>{i + 1}</td>
+                          <td className={`${cell} whitespace-nowrap`}>{fmt(r.activity_date)}</td>
+                          <td className={cell}>
+                            {editing ? (
+                              <input type="time" aria-label="From" className={input} value={edit.start_time}
+                                onChange={(e) => setEdit({ ...edit, start_time: e.target.value })} />
+                            ) : hhmm(r.start_time)}
+                          </td>
+                          <td className={cell}>
+                            {editing ? (
+                              <input type="time" aria-label="To" className={input} value={edit.end_time}
+                                onChange={(e) => setEdit({ ...edit, end_time: e.target.value })} />
+                            ) : hhmm(r.end_time)}
+                          </td>
+                          <td className={cell}>{Number(r.total_hours).toFixed(2)}</td>
+                          <td className={`${cell} break-words`}>
+                            {editing ? (
+                              <input type="text" aria-label="Description" className={input} maxLength={1000}
+                                value={edit.description}
+                                onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
+                            ) : r.entry_task_description}
+                          </td>
+                          <td className={cell}>
+                            {!canModify ? "-" : editing ? (
+                              <div className="flex justify-center gap-1.5">
+                                <button type="button" className={primary} disabled={saving} onClick={() => updateEntry(r)}>Update</button>
+                                <button type="button" className={plain} onClick={() => setEditId(null)}>Cancel</button>
+                              </div>
+                            ) : (
+                              <div className="flex justify-center gap-1.5">
+                                <button type="button" className={primary} aria-label="Edit entry" disabled={saving}
+                                  onClick={() => {
+                                    setEditId(r.entry_id);
+                                    setEdit({
+                                      start_time: hhmm(r.start_time),
+                                      end_time: hhmm(r.end_time),
+                                      description: r.entry_task_description || "",
+                                    });
+                                  }}>
+                                  <Pencil size={14} /> Edit
+                                </button>
+                                <button type="button" className={danger} aria-label="Delete entry" disabled={saving}
+                                  onClick={() => deleteEntry(r)}>
+                                  <Trash2 size={14} /> Delete
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  {shownEntries.length > 0 && (
+                    <tfoot>
+                      <tr className="bg-[#f5f7f9] font-semibold">
+                        <td colSpan={4} className="px-2.5 py-2 text-right">Total Hours</td>
+                        <td className="px-2.5 py-2 text-center">{shownHours.toFixed(2)}</td>
+                        <td colSpan={2} />
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
 
-            <div className="mt-3 text-xs text-gray-500">
-              {isLocked(viewTask)
-                ? "This task is completed. Entries and status can no longer be changed."
-                : "Only today's entries can be updated or deleted. Earlier entries are read-only."}
-            </div>
-            <div className="mt-4 flex justify-end gap-2 border-t border-[#e3e6ea] pt-3">
-              <button type="button" className={`${btn} min-w-[120px] bg-gray-300 border-2 border-gray-900 text-gray-900`}
-                onClick={() => setViewTask(null)} disabled={saving}>
-                Close
-              </button>
-              {!isLocked(viewTask) && (
-                <button type="button" className={`${primary} min-w-[120px]`} onClick={newEntry} disabled={saving}>
-                  New Entry
+              <div className="mt-3 text-xs text-gray-500">
+                {isLocked(viewTask)
+                  ? "This task is completed. Entries and status can no longer be changed."
+                  : "Only today's entries can be updated or deleted. Earlier entries are read-only."}
+              </div>
+              <div className="mt-4 flex justify-end gap-2 border-t border-[#e3e6ea] pt-3">
+                <button type="button" className={`${btn} min-w-[120px] bg-gray-300 border-2 border-gray-900 text-gray-900`}
+                  onClick={() => setViewTask(null)} disabled={saving}>
+                  Close
                 </button>
-              )}
-            </div>
+                {!isLocked(viewTask) && (
+                  <button type="button" className={`${primary} min-w-[120px]`} onClick={newEntry} disabled={saving}>
+                    New Entry
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

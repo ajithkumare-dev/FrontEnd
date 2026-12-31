@@ -89,10 +89,10 @@ export const taskStatusLabel = (code?: string) =>
 // AsmTxTaskAssignment.task_status (returned as lock_status) is this value
 export const LOCKED_TASK_STATUS = "C";
 
-// A task is identified by project + module + task id (for the logged-in employee)
+// A task is identified by domain + job + task id (for the logged-in employee)
 export interface TaskKey {
-  project_id: number;
-  module_id: number;
+  domain_id: number;
+  job_id: number;
   task_id: number;
 }
 
@@ -103,16 +103,16 @@ export interface ActTaskType {
   task_type_name: string;
 }
 
-export const fetchActTaskTypes = (inst_id: number, div_id: number) =>
-  callList<ActTaskType>(CONTROLLER, "GetTaskTypes", { inst_id, div_id });
+export const fetchActTaskTypes = (inst_id: number, div_id: number, domain_id: number, job_id: number) =>
+  callList<ActTaskType>(CONTROLLER, "GetTaskTypes", { inst_id, div_id, domain_id, job_id });
 
 // ================= MY ASSIGNED TASKS =================
 
 export interface ActMyTask extends TaskKey {
-  project_name: string;
-  project_sname: string;
-  module_name: string;
-  module_sname: string;
+  domain_name: string;
+  domain_sname: string;
+  job_name: string;
+  job_sname: string;
   task_title: string;
   task_assigned_by: string;
   assigned_date: string;
@@ -143,10 +143,10 @@ export const fetchActTaskEntries = (
   inst_id: number,
   div_id: number,
   emp_id: string,
-  project_id: number,
-  module_id: number,
+  domain_id: number,
+  job_id: number,
   task_id: number
-) => callList<ActTaskEntry>(CONTROLLER, "GetTaskEntries", { inst_id, div_id, emp_id, project_id, module_id, task_id });
+) => callList<ActTaskEntry>(CONTROLLER, "GetTaskEntries", { inst_id, div_id, emp_id, domain_id, job_id, task_id });
 
 export interface AddActTaskEntryPayload extends TaskKey {
   inst_id: number;
