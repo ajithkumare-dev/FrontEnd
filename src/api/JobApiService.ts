@@ -1,13 +1,8 @@
-import axios from "axios";
-import appConfig from "../config/appConfig";
-import aesEncryptionService from "../utils/aesEncryptionService";
-import {
-  headers,
-  buildTransactionRequestBody,
-  type ApiResponse,
-} from "./DomainApiService";
+import { callList, callWrite, type ActWriteOutcome } from "../apimethod/apiClient";
 
-// ================= JOB SERVICES =================
+const CONTROLLER = "Job";
+
+// ================= TYPES =================
 
 export type InsertJobRequest = {
   INST_ID: number;
@@ -68,85 +63,27 @@ export interface JobResponse {
   MACHINE_IP?: string;
 }
 
-// ================= HELPERS =================
-
-const callApi = async <T>(
-  endpoint: string,
-  reqBody: object,
-): Promise<ApiResponse<T>> => {
-  const response = await axios.post(
-    `${appConfig.ASM_API_BASE_URL}/Job/${endpoint}`,
-    buildTransactionRequestBody(reqBody),
-    { headers },
-  );
-
-  const decryptedObj = aesEncryptionService.decryptData(
-    response.data.encryptedBody,
-  ) as ApiResponse<T>;
-
-  if (!decryptedObj) throw new Error("Empty response");
-  return decryptedObj;
+// Job.tsx expects a message on success and a thrown Error on failure
+const unwrap = (outcome: ActWriteOutcome, fallback: string): string => {
+  if (!outcome.ok) throw new Error(outcome.message || fallback);
+  return outcome.message;
 };
 
-// Writes: "1" = success. "0" is a business failure (e.g. domain/job not
-// found) and "-1" a server error - both are surfaced to the caller.
-const assertSuccess = <T>(decrypted: ApiResponse<T>): string => {
-  if (decrypted.Result !== "1") {
-    throw new Error(decrypted.Message || "Request failed");
-  }
-  return decrypted.Message;
-};
+// ================= INSERT / UPDATE / DELETE =================
 
-// ================= API METHODS =================
+export const insertJob = async (reqBody: InsertJobRequest) =>
+  unwrap(await callWrite("post", CONTROLLER, "InsertJob", reqBody), "Failed to insert job");
 
-export const insertJob = async (reqBody: InsertJobRequest): Promise<string> => {
-  try {
-    return assertSuccess(await callApi<unknown>("InsertJob", reqBody));
-  } catch (error: any) {
-    console.error("insertJob error:", error);
-    throw new Error(error.message || "Failed to insert job");
-  }
-};
+export const updateJob = async (reqBody: UpdateJobRequest) =>
+  unwrap(await callWrite("put", CONTROLLER, "UpdateJob", reqBody), "Failed to update job");
 
-export const updateJob = async (reqBody: UpdateJobRequest): Promise<string> => {
-  try {
-    return assertSuccess(await callApi<null>("UpdateJob", reqBody));
-  } catch (error: any) {
-    console.error("updateJob error:", error);
-    throw new Error(error.message || "Failed to update job");
-  }
-};
+export const deleteJob = async (reqBody: DeleteJobRequest) =>
+  unwrap(await callWrite("delete", CONTROLLER, "DeleteJob", reqBody), "Failed to delete job");
 
-export const deleteJob = async (reqBody: DeleteJobRequest): Promise<string> => {
-  try {
-    return assertSuccess(await callApi<null>("DeleteJob", reqBody));
-  } catch (error: any) {
-    console.error("deleteJob error:", error);
-    throw new Error(error.message || "Failed to delete job");
-  }
-};
+// ================= LIST / GET =================
 
-export const getJob = async (reqBody: GetJobRequest): Promise<JobResponse[]> => {
-  try {
-    const decrypted = await callApi<JobResponse[]>("GetJob", reqBody);
-    if (decrypted.Result === "-1") throw new Error(decrypted.Message);
-    return decrypted.Records ?? [];
-  } catch (error: any) {
-    console.error("getJob error:", error);
-    return [];
-  }
-};
+export const getJob = (reqBody: GetJobRequest) =>
+  callList<JobResponse>(CONTROLLER, "GetJob", reqBody);
 
-export const getJobByDomain = async (
-  reqBody: GetJobByDomainRequest,
-): Promise<JobResponse[]> => {
-  try {
-    const decrypted = await callApi<JobResponse[]>("GetJobByDomain", reqBody);
-    if (decrypted.Result === "-1") throw new Error(decrypted.Message);
-    // "0" = no jobs for this domain -> Records is null
-    return decrypted.Records ?? [];
-  } catch (error: any) {
-    console.error("getJobByDomain error:", error);
-    return [];
-  }
-};
+export const getJobByDomain = (reqBody: GetJobByDomainRequest) =>
+  callList<JobResponse>(CONTROLLER, "GetJobByDomain", reqBody);

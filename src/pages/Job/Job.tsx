@@ -18,7 +18,7 @@ import {
   type InstitutionData,
 } from "../../api/loginApiServices";
 
-const CURRENT_USER_ID = "SYS_ADMIN";
+const CURRENT_USER_ID = sessionStorage.getItem("StaffId") ?? "";
 const DEFAULT_DIV_ID = 1;
 
 // ─── Shared look & feel (matches Domain / Tasks) ──────────────────────────────

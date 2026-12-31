@@ -1,33 +1,8 @@
-import axios from "axios";
-import appConfig from "../config/appConfig";
-import aesEncryptionService from "../utils/aesEncryptionService";
-import {
-  headers,
-  buildTransactionRequestBody,
-  type ApiResponse,
-} from "./DomainApiService";
+import { callList, callWrite, type WriteMethod } from "../apimethod/apiClient";
 
-// ================= COMMON REQUEST / RESPONSE HANDLER =================
+const CONTROLLER = "Task";
 
-const postTask = async <T>(action: string, reqBody: object): Promise<ApiResponse<T>> => {
-  const response = await axios.post(
-    `${appConfig.ASM_API_BASE_URL}/Task/${action}`,
-    buildTransactionRequestBody(reqBody),
-    { headers },
-  );
-
-  const decrypted = aesEncryptionService.decryptData(
-    response.data.encryptedBody,
-  ) as ApiResponse<T>;
-
-  if (!decrypted) throw new Error("Empty response");
-  if (decrypted.Result !== "1") {
-    throw new Error(decrypted.Message || "Request failed");
-  }
-  return decrypted;
-};
-
-// ================= TASK SERVICES =================
+// ================= TYPES =================
 
 export type TaskPriority = "Low" | "Medium" | "High";
 
@@ -95,31 +70,30 @@ export interface TaskResponse {
   MACHINE_IP?: string;
 }
 
-const write = async (action: string, reqBody: object, fallback: string): Promise<string> => {
-  try {
-    return (await postTask<null>(action, reqBody)).Message;
-  } catch (error: any) {
-    console.error(`${action} error:`, error);
-    throw new Error(error.message || fallback);
-  }
+// Tasks.tsx expects a message on success and a thrown Error on failure
+const write = async (
+  method: WriteMethod,
+  action: string,
+  reqBody: object,
+  fallback: string,
+): Promise<string> => {
+  const outcome = await callWrite(method, CONTROLLER, action, reqBody);
+  if (!outcome.ok) throw new Error(outcome.message || fallback);
+  return outcome.message;
 };
+
+// ================= INSERT / UPDATE / DELETE =================
 
 export const insertTask = (reqBody: InsertTaskRequest) =>
-  write("InsertTask", reqBody, "Failed to insert task");
+  write("post", "InsertTask", reqBody, "Failed to insert task");
 
 export const updateTask = (reqBody: UpdateTaskRequest) =>
-  write("UpdateTask", reqBody, "Failed to update task");
+  write("put", "UpdateTask", reqBody, "Failed to update task");
 
 export const deleteTask = (reqBody: DeleteTaskRequest) =>
-  write("DeleteTask", reqBody, "Failed to delete task");
+  write("delete", "DeleteTask", reqBody, "Failed to delete task");
 
-export const getTaskList = async (
-  reqBody: GetTaskListRequest,
-): Promise<TaskResponse[]> => {
-  try {
-    return (await postTask<TaskResponse[]>("GetTaskList", reqBody)).Records ?? [];
-  } catch (error: any) {
-    console.error("getTaskList error:", error);
-    return [];
-  }
-};
+// ================= LIST =================
+
+export const getTaskList = (reqBody: GetTaskListRequest) =>
+  callList<TaskResponse>(CONTROLLER, "GetTaskList", reqBody);

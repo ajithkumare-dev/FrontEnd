@@ -1,4 +1,4 @@
-import { callList, callWrite } from "./AssignedTaskEntryApiServices";
+import { callList, callWrite } from "../apimethod/apiClient";
 
 const CONTROLLER = "TimeSheet";
 
@@ -44,8 +44,9 @@ export interface SaveTimesheetPayload {
   rows: SaveTimesheetRow[];
 }
 
+// saves new and existing rows together, so it stays POST
 export const saveTimesheet = (payload: SaveTimesheetPayload) =>
-  callWrite(CONTROLLER, "SaveTimesheet", payload);
+  callWrite("post", CONTROLLER, "SaveTimesheet", payload);
 
 export interface DeleteTimesheetPayload {
   inst_id: number;
@@ -55,4 +56,4 @@ export interface DeleteTimesheetPayload {
 }
 
 export const deleteTimesheetRow = (payload: DeleteTimesheetPayload) =>
-  callWrite(CONTROLLER, "DeleteTimesheetRow", payload);
+  callWrite("delete", CONTROLLER, "DeleteTimesheetRow", payload);

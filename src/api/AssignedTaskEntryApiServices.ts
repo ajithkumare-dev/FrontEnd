@@ -1,77 +1,4 @@
-import axios from "axios";
-import aesEncryptionService from "../utils/aesEncryptionService";
-import appConfig from "../config/appConfig";
-
-export const headers = {
-  "Content-Type": "application/json",
-  "API-ClientID": appConfig.ASMAPI_ClientID,
-  "API-ClientSecret": appConfig.ASM_API_ClientSecret,
-  Accept: "application/json",
-};
-
-export const buildTransactionRequestBody = (payload: object) => ({
-  application: appConfig.ASM_APP_NAME,
-  date: new Date().toISOString().split("T")[0],
-  encryptedBody: aesEncryptionService.encryptData(payload),
-});
-
-// ================= COMMON RESPONSE TYPE =================
-
-export interface ApiResponse<T> {
-  Result: string; // "1" | "0" | "-1"
-  Message: string;
-  Data: T;
-}
-
-// ================= SHARED HELPERS (also used by TimeSheetApiService) =================
-
-export interface ActWriteOutcome {
-  ok: boolean;
-  message: string;
-  newId: number;
-}
-
-export const callApi = async <T>(
-  controller: string,
-  action: string,
-  payload: object
-): Promise<ApiResponse<T>> => {
-  const response = await axios.post(
-    `${appConfig.ASM_API_BASE_URL}/${controller}/${action}`,
-    buildTransactionRequestBody(payload),
-    { headers }
-  );
-  return aesEncryptionService.decryptData(response.data.encryptedBody) as ApiResponse<T>;
-};
-
-export const callList = async <T>(controller: string, action: string, payload: object): Promise<T[]> => {
-  try {
-    const res = await callApi<T[]>(controller, action, payload);
-    return res?.Result === "1" ? res.Data ?? [] : [];
-  } catch (error) {
-    console.error(`${action} error:`, error);
-    return [];
-  }
-};
-
-export const callWrite = async (controller: string, action: string, payload: object): Promise<ActWriteOutcome> => {
-  try {
-    const res = await callApi<{ NewId: number }>(controller, action, payload);
-    return { ok: res?.Result === "1", message: res?.Message || "", newId: res?.Data?.NewId ?? 0 };
-  } catch (error: any) {
-    console.error(`${action} error:`, error);
-    const body = error?.response?.data;
-    let message = "Something went wrong";
-    try {
-      if (body?.encryptedBody) {
-        message = (aesEncryptionService.decryptData(body.encryptedBody) as any)?.Message || message;
-      } else if (typeof body === "string" && body) {
-        message = body;
-      }
-    } catch { /* keep default */ }
-    return { ok: false, message, newId: 0 };
-  }
-};
+import { callList, callWrite } from "../apimethod/apiClient";
 
 const CONTROLLER = "AssignedTaskEntry";
 
@@ -162,14 +89,14 @@ export interface AddActTaskEntryPayload extends TaskKey {
 }
 
 export const addActTaskEntry = (payload: AddActTaskEntryPayload) =>
-  callWrite(CONTROLLER, "AddTaskEntry", payload);
+  callWrite("post", CONTROLLER, "AddTaskEntry", payload);
 
 export interface UpdateActTaskEntryPayload extends AddActTaskEntryPayload {
   entry_id: number;
 }
 
 export const updateActTaskEntry = (payload: UpdateActTaskEntryPayload) =>
-  callWrite(CONTROLLER, "UpdateTaskEntry", payload);
+  callWrite("put", CONTROLLER, "UpdateTaskEntry", payload);
 
 export interface DeleteActTaskEntryPayload extends TaskKey {
   inst_id: number;
@@ -179,7 +106,7 @@ export interface DeleteActTaskEntryPayload extends TaskKey {
 }
 
 export const deleteActTaskEntry = (payload: DeleteActTaskEntryPayload) =>
-  callWrite(CONTROLLER, "DeleteTaskEntry", payload);
+  callWrite("delete", CONTROLLER, "DeleteTaskEntry", payload);
 
 // ================= TASK STATUS (AsmTxTaskCompletionhd) =================
 
@@ -192,4 +119,4 @@ export interface UpdateActTaskStatusPayload extends TaskKey {
 }
 
 export const updateActTaskStatus = (payload: UpdateActTaskStatusPayload) =>
-  callWrite(CONTROLLER, "UpdateTaskStatus", payload);
+  callWrite("put", CONTROLLER, "UpdateTaskStatus", payload);

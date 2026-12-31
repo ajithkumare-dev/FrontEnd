@@ -1,4 +1,4 @@
-import { callApi, callWrite } from "./DomainApiService";
+import { callApi, callWrite } from "../apimethod/apiClient";
 import { type StaffDetailsRow } from "./TransactionApiService";
 
 const CONTROLLER = "DomainTaskMapping";
@@ -18,20 +18,21 @@ export interface MappingRow {
   STAFF_ID: string;
 }
 
+// SELECT -> GET (callApi, not callList, so that failures still throw)
 export const listDomainTaskMapping = async (key: MappingKey): Promise<MappingRow[]> => {
-  const res = await callApi<MappingRow[]>(CONTROLLER, "List", key);
+  const res = await callApi<MappingRow[]>("get", CONTROLLER, "List", key);
   if (res?.Result !== "1") throw new Error(res?.Message || "Request failed");
   return res.Data ?? [];
 };
 
 export const saveDomainTaskMapping = (p: MappingKey & { STAFF_IDS: string[]; USER_ID: string }) =>
-  callWrite(CONTROLLER, "Save", p);
+  callWrite("post", CONTROLLER, "Save", p);
 
 export const deleteDomainTaskMapping = (p: MappingKey & { USER_ID: string }) =>
-  callWrite(CONTROLLER, "Delete", p);
+  callWrite("delete", CONTROLLER, "Delete", p);
 
 export const fetchMappingStaff = async (p: { INST_ID: number; DIV_ID: number }): Promise<StaffDetailsRow[]> => {
-  const res = await callApi<StaffDetailsRow[]>("TaskAssignment", "GetStaffDetails", p);
+  const res = await callApi<StaffDetailsRow[]>("get", "TaskAssignment", "GetStaffDetails", p);
   if (res?.Result !== "1") throw new Error(res?.Message || "Request failed");
   return res.Records ?? [];
 };

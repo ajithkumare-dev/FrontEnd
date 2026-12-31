@@ -1,11 +1,7 @@
-import axios from "axios";
-import appConfig from "../config/appConfig";
+import { callApi, type ApiResponse, type HttpMethod } from "../apimethod/apiClient";
 import aesEncryptionService from "../utils/aesEncryptionService";
-import {
-  headers,
-  buildTransactionRequestBody,
-  type ApiResponse,
-} from "./DomainApiService";
+
+const CONTROLLER = "TaskAssignment";
 
 // ================= TYPES (mirror the C# models) =================
 
@@ -125,99 +121,6 @@ export interface TaskAssignmentListResponse {
   COMPLETED_DATE?: string | null;
 }
 
-// ================= HELPERS =================
-
-// Posts an encrypted request and returns the decrypted envelope.
-// The API returns HTTP 500 with an encrypted body on server errors, so the
-// message is read from that body when it is available.
-const post = async <T>(
-  endpoint: string,
-  body: object,
-): Promise<ApiResponse<T>> => {
-  try {
-    const response = await axios.post(
-      `${appConfig.ASM_API_BASE_URL}/TaskAssignment/${endpoint}`,
-      buildTransactionRequestBody(body),
-      { headers },
-    );
-    return aesEncryptionService.decryptData(
-      response.data.encryptedBody,
-    ) as ApiResponse<T>;
-  } catch (error: any) {
-    const encrypted = error?.response?.data?.encryptedBody;
-    if (encrypted) {
-      const decrypted = aesEncryptionService.decryptData(
-        encrypted,
-      ) as ApiResponse<null>;
-      throw new Error(decrypted?.Message || "Server error");
-    }
-    throw new Error(error.message || "Request failed");
-  }
-};
-
-// Write operations: "1" is success. "0" is a business failure raised by the
-// stored procedure (assignment not found, invalid data) and is shown as an error.
-const ensureSuccess = <T>(decrypted: ApiResponse<T>): ApiResponse<T> => {
-  if (!decrypted) throw new Error("Empty response");
-  if (decrypted.Result !== "1") {
-    throw new Error(decrypted.Message || "Request failed");
-  }
-  return decrypted;
-};
-
-// ================= TASK ASSIGNMENT SERVICES =================
-
-export const insertTaskAssignment = async (
-  reqBody: InsertTaskAssignmentRequest,
-): Promise<{ message: string; taskId: number }> => {
-  const decrypted = ensureSuccess(
-    await post<{ TASK_ID: number }>("InsertTaskAssignment", reqBody),
-  );
-  return {
-    message: decrypted.Message,
-    taskId: Number(decrypted.Records?.TASK_ID),
-  };
-};
-
-export const updateTaskAssignment = async (
-  reqBody: UpdateTaskAssignmentRequest,
-): Promise<string> =>
-  ensureSuccess(await post<null>("UpdateTaskAssignment", reqBody)).Message;
-
-export const updateTaskAssignmentProgress = async (
-  reqBody: UpdateTaskAssignmentProgressRequest,
-): Promise<string> =>
-  ensureSuccess(await post<null>("UpdateTaskAssignmentProgress", reqBody)).Message;
-
-export const deleteTaskAssignment = async (
-  reqBody: DeleteTaskAssignmentRequest,
-): Promise<string> =>
-  ensureSuccess(await post<null>("DeleteTaskAssignment", reqBody)).Message;
-
-// Returns null when the assignment does not exist ("0" result).
-export const getTaskAssignment = async (
-  reqBody: GetTaskAssignmentRequest,
-): Promise<TaskAssignmentResponse | null> => {
-  const decrypted = await post<TaskAssignmentResponse>("GetTaskAssignment", reqBody);
-  if (!decrypted) throw new Error("Empty response");
-  if (decrypted.Result === "-1") {
-    throw new Error(decrypted.Message || "Server error");
-  }
-  if (decrypted.Result === "0") return null;
-  return decrypted.Records;
-};
-
-export const listTaskAssignments = async (
-  reqBody: ListTaskAssignmentRequest,
-): Promise<TaskAssignmentListResponse[]> => {
-  const decrypted = await post<TaskAssignmentListResponse[]>("ListTaskAssignment", reqBody);
-  if (!decrypted) throw new Error("Empty response");
-  if (decrypted.Result === "-1") {
-    throw new Error(decrypted.Message || "Server error");
-  }
-  return decrypted.Records ?? [];
-};
-
 export type BoardStatus = "P" | "I" | "C";
 
 export type TaskStatusBoardRequest = {
@@ -262,16 +165,81 @@ export type BulkTaskStatusRequest = {
   Items: { DOMAIN_ID: number; JOB_ID: number; TASK_ID: number; EMP_ID: string }[];
 };
 
-export const listTaskStatusBoard = async (
-  reqBody: TaskStatusBoardRequest,
-): Promise<TaskStatusBoardRow[]> => {
-  const decrypted = await post<TaskStatusBoardRow[]>("ListTaskStatusBoard", reqBody);
-  if (!decrypted) throw new Error("Empty response");
-  if (decrypted.Result !== "1") throw new Error(decrypted.Message || "Request failed");
-  return decrypted.Records ?? [];
+// ================= HELPERS =================
+
+// Calls the API and throws with the server's message on HTTP errors.
+const send = async <T>(
+  method: HttpMethod,
+  action: string,
+  body: object,
+): Promise<ApiResponse<T>> => {
+  let res: ApiResponse<T>;
+  try {
+    res = await callApi<T>(method, CONTROLLER, action, body);
+  } catch (error: any) {
+    const encrypted = error?.response?.data?.encryptedBody;
+    if (encrypted) {
+      const decrypted = aesEncryptionService.decryptData(encrypted) as ApiResponse<null>;
+      throw new Error(decrypted?.Message || "Server error");
+    }
+    throw new Error(error.message || "Request failed");
+  }
+  if (!res) throw new Error("Empty response");
+  return res;
 };
 
-export const bulkUpdateTaskStatus = async (
-  reqBody: BulkTaskStatusRequest,
-): Promise<string> =>
-  ensureSuccess(await post<{ UPDATED: number }>("BulkUpdateTaskStatus", reqBody)).Message;
+// "1" is success; anything else is shown as an error
+const ensureSuccess = async <T>(
+  method: HttpMethod,
+  action: string,
+  body: object,
+): Promise<ApiResponse<T>> => {
+  const res = await send<T>(method, action, body);
+  if (res.Result !== "1") throw new Error(res.Message || "Request failed");
+  return res;
+};
+
+// ================= INSERT / UPDATE / DELETE =================
+
+export const insertTaskAssignment = async (
+  reqBody: InsertTaskAssignmentRequest,
+): Promise<{ message: string; taskId: number }> => {
+  const res = await ensureSuccess<{ TASK_ID: number }>("post", "InsertTaskAssignment", reqBody);
+  return { message: res.Message, taskId: Number(res.Records?.TASK_ID) };
+};
+
+export const updateTaskAssignment = async (reqBody: UpdateTaskAssignmentRequest) =>
+  (await ensureSuccess<null>("put", "UpdateTaskAssignment", reqBody)).Message;
+
+export const updateTaskAssignmentProgress = async (reqBody: UpdateTaskAssignmentProgressRequest) =>
+  (await ensureSuccess<null>("put", "UpdateTaskAssignmentProgress", reqBody)).Message;
+
+export const bulkUpdateTaskStatus = async (reqBody: BulkTaskStatusRequest) =>
+  (await ensureSuccess<{ UPDATED: number }>("put", "BulkUpdateTaskStatus", reqBody)).Message;
+
+export const deleteTaskAssignment = async (reqBody: DeleteTaskAssignmentRequest) =>
+  (await ensureSuccess<null>("delete", "DeleteTaskAssignment", reqBody)).Message;
+
+// ================= GET / LIST =================
+
+// Returns null when the assignment does not exist ("0" result).
+export const getTaskAssignment = async (
+  reqBody: GetTaskAssignmentRequest,
+): Promise<TaskAssignmentResponse | null> => {
+  const res = await send<TaskAssignmentResponse>("get", "GetTaskAssignment", reqBody);
+  if (res.Result === "-1") throw new Error(res.Message || "Server error");
+  return res.Result === "0" ? null : res.Records;
+};
+
+export const listTaskAssignments = async (
+  reqBody: ListTaskAssignmentRequest,
+): Promise<TaskAssignmentListResponse[]> => {
+  const res = await send<TaskAssignmentListResponse[]>("get", "ListTaskAssignment", reqBody);
+  if (res.Result === "-1") throw new Error(res.Message || "Server error");
+  return res.Records ?? [];
+};
+
+export const listTaskStatusBoard = async (
+  reqBody: TaskStatusBoardRequest,
+): Promise<TaskStatusBoardRow[]> =>
+  (await ensureSuccess<TaskStatusBoardRow[]>("get", "ListTaskStatusBoard", reqBody)).Records ?? [];
