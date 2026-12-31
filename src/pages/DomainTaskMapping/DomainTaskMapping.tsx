@@ -6,8 +6,8 @@ import { useLocation } from "react-router-dom";
 import CommonDataTable, { type ColumnDef } from "../../components/Table/CommonDataTable";
 import { Modal, cls, inputCls } from "../../components/TaskAssignment/taskUi";
 import { fetchInstitutionList, type InstitutionData } from "../../api/loginApiServices";
-import { fetchProjectList, type ProjectItem } from "../../api/ProjectApiService";
-import { getPrjmodule, type PrjmoduleResponse } from "../../api/ModuleApiService";
+import { fetchDomainList, type DomainItem } from "../../api/DomainApiService";
+import { getJobByDomain, type JobResponse } from "../../api/JobApiService";
 import { type StaffDetailsRow } from "../../api/TransactionApiService";
 import {
   listDomainTaskMapping, saveDomainTaskMapping, deleteDomainTaskMapping, fetchMappingStaff, type MappingRow,
@@ -16,15 +16,15 @@ import {
 const DIV_ID = 1;
 
 type Group = Omit<MappingRow, "STAFF_ID"> & { staff: string[] };
-type Form = { projectId: number; moduleId: number; staff: string[]; editing: boolean };
+type Form = { domainId: number; jobId: number; staff: string[]; editing: boolean };
 
 const DomainTaskMapping: React.FC = () => {
   const location = useLocation();
   const path = location.pathname.replace("/", "");
   const [instId, setInstId] = useState(() => Number(sessionStorage.getItem("inst_id") || 1));
   const [insts, setInsts] = useState<InstitutionData[]>([]);
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [modules, setModules] = useState<PrjmoduleResponse[]>([]);
+  const [domains, setDomains] = useState<DomainItem[]>([]);
+  const [jobs, setJobs] = useState<JobResponse[]>([]);
   const [staffList, setStaffList] = useState<StaffDetailsRow[]>([]);
   const [rows, setRows] = useState<MappingRow[]>([]);
   const [search, setSearch] = useState("");
@@ -60,19 +60,19 @@ const DomainTaskMapping: React.FC = () => {
 
   useEffect(() => {
     setRows([]);
-    setProjects([]);
+    setDomains([]);
     setStaffList([]);
     if (!instId) return;
     load();
-    fetchProjectList({ inst_id: instId, div_id: DIV_ID }).then(setProjects);
+    fetchDomainList({ inst_id: instId, div_id: DIV_ID }).then(setDomains);
     loadStaff();
   }, [instId]);
 
   useEffect(() => {
-    setModules([]);
-    if (form?.projectId)
-      getPrjmodule({ INST_ID: instId, DIV_ID, PROJECT_ID: form.projectId }).then(setModules);
-  }, [instId, form?.projectId]);
+    setJobs([]);
+    if (form?.domainId)
+      getJobByDomain({ INST_ID: instId, DIV_ID, DOMAIN_ID: form.domainId }).then(setJobs);
+  }, [instId, form?.domainId]);
 
   const label = (id: string) => {
     const s = staffList.find((x) => x.Staff_Id === id);
@@ -81,13 +81,13 @@ const DomainTaskMapping: React.FC = () => {
 
   const groups = Object.values(
     rows.reduce<Record<string, Group>>((acc, r) => {
-      const g = (acc[`${r.PROJECT_ID}-${r.MODULE_ID}`] ??= { ...r, staff: [] });
+      const g = (acc[`${r.DOMAIN_ID}-${r.JOB_ID}`] ??= { ...r, staff: [] });
       g.staff.push(r.STAFF_ID);
       return acc;
     }, {}),
   );
   const shown = groups.filter((g) =>
-    `${g.PROJECT_NAME} ${g.MODULE_NAME} ${g.staff.map(label).join(" ")}`
+    `${g.DOMAIN_NAME} ${g.JOB_NAME} ${g.staff.map(label).join(" ")}`
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
@@ -99,7 +99,7 @@ const DomainTaskMapping: React.FC = () => {
 
   const sortValue = (g: Group) =>
     sort.key === "staff" ? g.staff.map(label).join(", ")
-      : sort.key === "MODULE_NAME" ? g.MODULE_NAME : g.PROJECT_NAME;
+      : sort.key === "JOB_NAME" ? g.JOB_NAME : g.DOMAIN_NAME;
   const sorted = sort.key
     ? [...shown].sort((a, b) => sortValue(a).localeCompare(sortValue(b)) * (sort.direction === "asc" ? 1 : -1))
     : shown;
@@ -113,8 +113,8 @@ const DomainTaskMapping: React.FC = () => {
   const runExport = async (type: "copy" | "excel" | "csv" | "pdf") => {
     setShowExport(false);
     const data = sorted.map((g) => ({
-      "Domain Name": g.PROJECT_NAME,
-      "Jobs Name": g.MODULE_NAME,
+      "Domain Name": g.DOMAIN_NAME,
+      "Jobs Name": g.JOB_NAME,
       Employees: g.staff.map(label).join(", "),
     }));
     if (!data.length) return toast.warning("No data to export");
@@ -138,19 +138,19 @@ const DomainTaskMapping: React.FC = () => {
     loadStaff();
     setForm(
       g
-        ? { projectId: g.PROJECT_ID, moduleId: g.MODULE_ID, staff: g.staff, editing: true }
-        : { projectId: 0, moduleId: 0, staff: [], editing: false },
+        ? { domainId: g.DOMAIN_ID, jobId: g.JOB_ID, staff: g.staff, editing: true }
+        : { domainId: 0, jobId: 0, staff: [], editing: false },
     );
   };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
-    if (!form.projectId || !form.moduleId || !form.staff.length)
+    if (!form.domainId || !form.jobId || !form.staff.length)
       return toast.error("Select a domain, a job and at least one employee");
     setSaving(true);
     const res = await saveDomainTaskMapping({
-      INST_ID: instId, DIV_ID, PROJECT_ID: form.projectId, MODULE_ID: form.moduleId,
+      INST_ID: instId, DIV_ID, DOMAIN_ID: form.domainId, JOB_ID: form.jobId,
       STAFF_IDS: form.staff, USER_ID: sessionStorage.getItem("StaffId") ?? "",
     });
     setSaving(false);
@@ -163,7 +163,7 @@ const DomainTaskMapping: React.FC = () => {
   const remove = async () => {
     if (!removing) return;
     const res = await deleteDomainTaskMapping({
-      INST_ID: instId, DIV_ID, PROJECT_ID: removing.PROJECT_ID, MODULE_ID: removing.MODULE_ID,
+      INST_ID: instId, DIV_ID, DOMAIN_ID: removing.DOMAIN_ID, JOB_ID: removing.JOB_ID,
       USER_ID: sessionStorage.getItem("StaffId") ?? "",
     });
     setRemoving(null);
@@ -173,8 +173,8 @@ const DomainTaskMapping: React.FC = () => {
   };
 
   const columns: ColumnDef<Group>[] = [
-    { label: "Domain Name", key: "PROJECT_NAME", sortable: true, priority: 1, align: "left" },
-    { label: "Jobs Name", key: "MODULE_NAME", sortable: true, priority: 2, align: "left" },
+    { label: "Domain Name", key: "DOMAIN_NAME", sortable: true, priority: 1, align: "left" },
+    { label: "Jobs Name", key: "JOB_NAME", sortable: true, priority: 2, align: "left" },
     {
       label: "Employees", key: "staff", sortable: true, priority: 3, align: "left",
       render: (g) => g.staff.map(label).join(", "),
@@ -294,32 +294,32 @@ const DomainTaskMapping: React.FC = () => {
           <form onSubmit={save} className="space-y-3">
             <label className={cls.field}>
               <span className={cls.label}>Domain *</span>
-              <select className={inputCls()} disabled={form.editing} value={form.projectId}
-                onChange={(e) => setForm({ ...form, projectId: Number(e.target.value), moduleId: 0, staff: [] })}>
+              <select className={inputCls()} disabled={form.editing} value={form.domainId}
+                onChange={(e) => setForm({ ...form, domainId: Number(e.target.value), jobId: 0, staff: [] })}>
                 <option value={0}>Select Domain</option>
-                {projects.map((p) => <option key={p.project_id} value={p.project_id}>{p.project_name}</option>)}
+                {domains.map((d) => <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>)}
               </select>
             </label>
             <label className={cls.field}>
               <span className={cls.label}>Job *</span>
-              <select className={inputCls()} disabled={form.editing || !form.projectId} value={form.moduleId}
+              <select className={inputCls()} disabled={form.editing || !form.domainId} value={form.jobId}
                 onChange={(e) => {
-                  const moduleId = Number(e.target.value);
+                  const jobId = Number(e.target.value);
                   // show who is already mapped, so saving does not drop them
                   const staff = rows
-                    .filter((r) => r.PROJECT_ID === form.projectId && r.MODULE_ID === moduleId)
+                    .filter((r) => r.DOMAIN_ID === form.domainId && r.JOB_ID === jobId)
                     .map((r) => r.STAFF_ID);
-                  setForm({ ...form, moduleId, staff });
+                  setForm({ ...form, jobId, staff });
                 }}>
                 <option value={0}>Select Job</option>
-                {modules.map((m) => <option key={m.MODULE_ID} value={m.MODULE_ID}>{m.MODULE_NAME}</option>)}
+                {jobs.map((j) => <option key={j.JOB_ID} value={j.JOB_ID}>{j.JOB_NAME}</option>)}
               </select>
             </label>
             <div className={cls.field}>
               <span className={cls.label}>Employees *</span>
               <input aria-label="Search employee" placeholder="Search name, id or designation" value={term}
                 onChange={(e) => setTerm(e.target.value)} className={inputCls()} />
-              {!form.moduleId && (
+              {!form.jobId && (
                 <span className="text-xs text-gray-500">Select a domain and job to tick employees.</span>
               )}
               <ul className="max-h-56 overflow-y-auto rounded-md border border-gray-200">
@@ -327,7 +327,7 @@ const DomainTaskMapping: React.FC = () => {
                 {matches.slice(0, 100).map((s) => (
                   <li key={s.Staff_Id} className="border-b border-gray-100">
                     <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-[#e6f1fe]">
-                      <input type="checkbox" disabled={!form.moduleId}
+                      <input type="checkbox" disabled={!form.jobId}
                         checked={form.staff.includes(s.Staff_Id)} onChange={() => toggleStaff(s.Staff_Id)} />
                       <span className="text-sm">
                         <span className="block font-medium">{s.Staff_Id} - {s.DESIG_NAME}</span>
@@ -364,7 +364,7 @@ const DomainTaskMapping: React.FC = () => {
       {removing && (
         <Modal size="sm" title="Delete mapping?" onClose={() => setRemoving(null)}>
           <p className="mb-4 text-sm">
-            Remove all employees mapped to {removing.PROJECT_NAME}, {removing.MODULE_NAME}?
+            Remove all employees mapped to {removing.DOMAIN_NAME}, {removing.JOB_NAME}?
           </p>
           <div className={cls.modalActions}>
             <button type="button" className={cls.btnCancel} onClick={() => setRemoving(null)}>Cancel</button>
