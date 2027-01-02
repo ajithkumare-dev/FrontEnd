@@ -26,8 +26,8 @@ export interface TaskKey {
 // ================= TASK TYPE DROPDOWN =================
 
 export interface ActTaskType {
-  task_type_id: number;
-  task_type_name: string;
+  task_id: number;
+  task_title: string;
 }
 
 export const fetchActTaskTypes = (inst_id: number, div_id: number, domain_id: number, job_id: number) =>
@@ -57,8 +57,8 @@ export const fetchActMyTasks = (inst_id: number, div_id: number, emp_id: string)
 export interface ActTaskEntry {
   entry_id: number;
   entry_task_description: string;
-  task_type_id: number;
-  task_type_name: string;
+  task_id: number;
+  task_title: string;
   start_time: string;
   end_time: string;
   total_hours: number;
@@ -79,7 +79,7 @@ export interface AddActTaskEntryPayload extends TaskKey {
   inst_id: number;
   div_id: number;
   emp_id: string;
-  task_type_id: number;
+  task_id: number;
   entry_task_description: string;
   start_time: string; // HH:mm
   end_time: string; // HH:mm

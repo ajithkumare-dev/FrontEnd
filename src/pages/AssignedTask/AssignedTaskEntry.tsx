@@ -123,7 +123,7 @@ const AssignedTaskEntry: React.FC = () => {
       const res = await addActTaskEntry({
         ...ids,
         ...keyOf(t),
-        task_type_id: t.task_id,
+        task_id: t.task_id,
         entry_task_description: d.description.trim(),
         start_time: d.start_time,
         end_time: d.end_time,
@@ -202,7 +202,7 @@ const AssignedTaskEntry: React.FC = () => {
           ...ids,
           ...keyOf(viewTask),
           entry_id: e.entry_id,
-          task_type_id: viewTask.task_id,
+          task_id: viewTask.task_id,
           entry_task_description: edit.description.trim(),
           start_time: edit.start_time,
           end_time: edit.end_time,

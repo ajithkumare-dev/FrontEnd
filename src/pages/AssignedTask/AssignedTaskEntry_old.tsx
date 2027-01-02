@@ -95,8 +95,8 @@ const fmtDur = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(
 
 const statusClass = (s?: string) => (s === "C" ? badge.green : s === "I" ? badge.blue : badge.yellow);
 
-const taskKey = (t: ActMyTask) => `${t.project_id}-${t.module_id}-${t.task_id}`;
-const keyOf = (t: ActMyTask) => ({ project_id: t.project_id, module_id: t.module_id, task_id: t.task_id });
+const taskKey = (t: ActMyTask) => `${t.domain_id}-${t.job_id}-${t.task_id}`;
+const keyOf = (t: ActMyTask) => ({ domain_id: t.domain_id, job_id: t.job_id, task_id: t.task_id });
 
 const isLocked = (t: ActMyTask) => t.lock_status === LOCKED_TASK_STATUS;
 
@@ -226,8 +226,8 @@ const Modal: React.FC<{
 
 // entries can only be made for today, so the form has no status / percentage
 const emptyForm = (t?: ActMyTask) => ({
-  project_id: t?.project_id ?? 0,
-  module_id: t?.module_id ?? 0,
+  project_id: t?.domain_id ?? 0,
+  module_id: t?.job_id ?? 0,
   task_id: t?.task_id ?? 0,
   activity_date: todayStr(),
   start_time: "",
@@ -281,10 +281,10 @@ const AssignedTaskEntry: React.FC = () => {
   // ─── Domain → Job → Task options (only the user's open tasks) ─────────────────
 
   const openTasks = myTasks.filter((t) => !isLocked(t));
-  const domainOptions = [...new Map(openTasks.map((t) => [t.project_id, t.project_name]))];
-  const domainTasks = openTasks.filter((t) => t.project_id === logForm.project_id);
-  const jobOptions = [...new Map(domainTasks.map((t) => [t.module_id, t.module_name]))];
-  const taskOptions = domainTasks.filter((t) => t.module_id === logForm.module_id);
+  const domainOptions = [...new Map(openTasks.map((t) => [t.domain_id, t.domain_sname]))];
+  const domainTasks = openTasks.filter((t) => t.domain_id === logForm.project_id);
+  const jobOptions = [...new Map(domainTasks.map((t) => [t.job_id, t.job_sname]))];
+  const taskOptions = domainTasks.filter((t) => t.job_id === logForm.module_id);
   const selectedTask = taskOptions.find((t) => t.task_id === logForm.task_id);
 
   // ─── Loaders ──────────────────────────────────────────────────────────────────
@@ -306,7 +306,7 @@ const AssignedTaskEntry: React.FC = () => {
     setEntriesLoading(true);
     try {
       setEntries(
-        await fetchActTaskEntries(instId, divId, staffId, task.project_id, task.module_id, task.task_id)
+        await fetchActTaskEntries(instId, divId, staffId, task.domain_id, task.job_id, task.task_id)
       );
     } catch {
       setEntries([]);
@@ -435,7 +435,7 @@ const AssignedTaskEntry: React.FC = () => {
       div_id: divId,
       emp_id: staffId,
       ...keyOf(selectedTask),
-      task_type_id: selectedTask.task_id, // task id is saved as the task type id
+      task_id: selectedTask.task_id, // task id is saved as the task type id
       entry_task_description: f.description.trim(),
       start_time: f.start_time,
       end_time: f.end_time,
@@ -676,8 +676,8 @@ const AssignedTaskEntry: React.FC = () => {
                     return (
                       <tr key={taskKey(r)}>
                         <td className={cls.td}>{i + 1}</td>
-                        <td className={cls.td}>{r.project_sname}</td>
-                        <td className={cls.td}>{r.module_sname}</td>
+                        <td className={cls.td}>{r.domain_sname}</td>
+                        <td className={cls.td}>{r.job_sname}</td>
                         <td className={`${cls.td} min-w-[180px] !text-center`}>{r.task_title}</td>
                         <td className={cls.td}>{r.task_assigned_by}</td>
                         <td className={`${cls.td} whitespace-nowrap`}>{fmt(r.assigned_date)}</td>
@@ -752,7 +752,7 @@ const AssignedTaskEntry: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 truncate">
-                          {r.project_sname} <span className="text-gray-400">/</span> {r.module_sname}
+                          {r.domain_sname} <span className="text-gray-400">/</span> {r.job_sname}
                         </div>
                         <h3 className="mt-0.5 text-sm font-semibold text-slate-800 break-words">
                           {r.task_title}
@@ -824,11 +824,11 @@ const AssignedTaskEntry: React.FC = () => {
                 <div className="flex flex-wrap gap-x-6 gap-y-1">
                   <div>
                     <span className="text-gray-500">Domain : </span>
-                    <b>{historyTask.project_name}</b>
+                    <b>{historyTask.domain_sname}</b>
                   </div>
                   <div>
                     <span className="text-gray-500">Job : </span>
-                    <b>{historyTask.module_name}</b>
+                    <b>{historyTask.job_sname}</b>
                   </div>
                 </div>
                 <div className="break-words">

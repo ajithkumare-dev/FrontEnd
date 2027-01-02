@@ -11,8 +11,8 @@ export interface ActTimesheetItem {
   domain_name: string;
   job_id: number;
   job_name: string;
-  task_type_id: number;
-  task_type_name: string;
+  task_id: number;
+  task_title: string;
   start_time: string; // HH:mm
   end_time: string; // HH:mm
   total_hours: number;
@@ -29,7 +29,7 @@ export interface SaveTimesheetRow {
   job_id: number;
   activity_id: number | null;
   timesheet_id: string | null;
-  task_type_id: number;
+  task_id: number;
   start_time: string;
   end_time: string;
   activity_description: string;

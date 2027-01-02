@@ -10,9 +10,7 @@ import appConfig from "./config/appConfig";
 import NotAuthorized from "./components/NotAuthorized";
 import Home from "./pages/home/Home";
 import { ProtectedRoutes } from "./routes/ProtectedRoutes";
-import Project from "./pages/Project/Project";
 import Tasks from "./pages/Task/Tasks";
-import Module from "./pages/Module/Module";
 import TaskAssignment from "./pages/TaskAssignment/TaskAssignment";
 import SelfAssignment from "./pages/SelfAssignment/SelfAssignment";
 import AssignedTaskEntry from "./pages/AssignedTask/AssignedTaskEntry";
@@ -129,12 +127,6 @@ const AppRoutes: React.FC = () => {
           </ProtectedRoutes> }
       />
 
-      <Route path="/project" element={
-          <ProtectedRoutes>
-            <Project />
-          </ProtectedRoutes> }
-      />
-
       <Route path="/domain" element={
           <ProtectedRoutes>
             <Domain />
@@ -146,13 +138,7 @@ const AppRoutes: React.FC = () => {
             <Job />
           </ProtectedRoutes> }
       />   
-
-      <Route path="/module" element={
-          <ProtectedRoutes>
-            <Module />
-          </ProtectedRoutes> }
-      />
-
+      
       <Route path="/Tasks" element={
           <ProtectedRoutes>
             <Tasks />

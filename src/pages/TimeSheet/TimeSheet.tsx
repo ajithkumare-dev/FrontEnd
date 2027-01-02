@@ -77,10 +77,10 @@ interface TsRow {
   dirty: boolean;
   domain_id: number | null;
   job_id: number | null;
-  task_type_id: number | null;
+  task_id: number | null;
   domain_name: string;
   job_name: string;
-  task_type_name: string;
+  task_title: string;
   start_time: string;
   end_time: string;
   total_hours: number;
@@ -155,9 +155,9 @@ const RowEditor: React.FC<{
         <label className={cls.cardLabel}>Task</label>
         <select
           className={cls.input}
-          value={row.task_type_id ?? 0}
+          value={row.task_id ?? 0}
           disabled={!row.job_id || disabled}
-          onChange={(e) => onChange({ task_type_id: Number(e.target.value) || null })}
+          onChange={(e) => onChange({ task_id: Number(e.target.value) || null })}
         >
           <option value={0}>-- Select --</option>
           {tasks.map((t) => (
@@ -254,8 +254,8 @@ const TimeSheet: React.FC = () => {
   };
 
   const taskName = (r: TsRow) =>
-    tasksMap[taskMapKey(r.domain_id, r.job_id)]?.find((t) => t.TASK_ID === r.task_type_id)
-      ?.TASK_TITLE ?? r.task_type_name;
+    tasksMap[taskMapKey(r.domain_id, r.job_id)]?.find((t) => t.TASK_ID === r.task_id)
+      ?.TASK_TITLE ?? r.task_title;
 
   const loadRows = async (d: string) => {
     const req = ++loadReq.current;
@@ -284,10 +284,10 @@ const TimeSheet: React.FC = () => {
         dirty: false,
         domain_id: r.domain_id || null,
         job_id: r.job_id || null,
-        task_type_id: r.task_type_id || null,
+        task_id: r.task_id || null,
         domain_name: r.domain_name,
         job_name: r.job_name,
-        task_type_name: r.task_type_name,
+        task_title: r.task_title,
         start_time: r.start_time || "",
         end_time: r.end_time || "",
         total_hours: Number(r.total_hours) || 0,
@@ -331,10 +331,10 @@ const TimeSheet: React.FC = () => {
         dirty: false,
         domain_id: null,
         job_id: null,
-        task_type_id: null,
+        task_id: null,
         domain_name: "",
         job_name: "",
-        task_type_name: "",
+        task_title: "",
         start_time: "",
         end_time: "",
         total_hours: 0,
@@ -345,13 +345,13 @@ const TimeSheet: React.FC = () => {
     ]);
 
   const changeDomain = (key: string, domainId: number) => {
-    updateRow(key, { domain_id: domainId || null, job_id: null, task_type_id: null });
+    updateRow(key, { domain_id: domainId || null, job_id: null, task_id: null });
     ensureJobs(domainId);
   };
 
   const changeJob = (key: string, jobId: number) => {
     const row = rows.find((r) => r.key === key);
-    updateRow(key, { job_id: jobId || null, task_type_id: null });
+    updateRow(key, { job_id: jobId || null, task_id: null });
     ensureTasks(row?.domain_id ?? null, jobId);
   };
 
@@ -436,7 +436,7 @@ const TimeSheet: React.FC = () => {
     for (const r of toSave.filter(isEditable)) {
       if (!r.domain_id || !r.job_id)
         return toast.error("Select domain and job for every row");
-      if (!r.task_type_id)
+      if (!r.task_id)
         return toast.error("Select a task for every row");
       if (!r.start_time || !r.end_time)
         return toast.error("Enter from and to time for every row");
@@ -458,7 +458,7 @@ const TimeSheet: React.FC = () => {
         timesheet_id: r.timesheet_id,
         domain_id: r.domain_id ?? 0,
         job_id: r.job_id ?? 0,
-        task_type_id: r.task_type_id ?? 0,
+        task_id: r.task_id ?? 0,
         start_time: r.start_time,
         end_time: r.end_time,
         activity_description: r.activity_description.trim(),
@@ -595,10 +595,10 @@ const TimeSheet: React.FC = () => {
                           {editable ? (
                             <select
                               className={cls.input}
-                              value={r.task_type_id ?? 0}
+                              value={r.task_id ?? 0}
                               disabled={!r.job_id}
                               onChange={(e) =>
-                                updateRow(r.key, { task_type_id: Number(e.target.value) || null })
+                                updateRow(r.key, { task_id: Number(e.target.value) || null })
                               }
                             >
                               <option value={0}>-- Select --</option>
