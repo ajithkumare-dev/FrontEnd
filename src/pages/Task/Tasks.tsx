@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { ChevronDown, Pencil, Plus, Trash2, Search, X } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2, Search, X, Info, Calendar} from "lucide-react";
 import { toast } from "react-toastify";
+import { createPortal } from "react-dom";
 import CommonDataTable, { type ColumnDef } from "../../components/Table/CommonDataTable";
 import { exportCopy, exportCSV, exportExcel, exportPDF } from "../../utils/exportUtils";
 import { fetchDomainList, type DomainItem } from "../../api/DomainApiService";
@@ -215,6 +216,69 @@ const FilterSelect: React.FC<{
     </div>
   </div>
 );
+
+const TaskTooltip: React.FC<{ task: TaskResponse; children: React.ReactNode }> = ({ task, children }) => {
+  const [pos, setPos] = useState<{ top: number; left: number; arrow: number; above: boolean } | null>(null);
+
+  const show = (e: React.SyntheticEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const width = 288; // w-72
+    const center = r.left + r.width / 2;
+    const left = Math.max(8, Math.min(center - width / 2, window.innerWidth - width - 8));
+    const above = r.top > 280 || r.top > window.innerHeight - r.bottom;
+    setPos({ top: above ? r.top - 12 : r.bottom + 12, left, arrow: center - left, above });
+  };
+  const hide = () => setPos(null);
+
+  // the position is fixed, so close the tooltip when anything scrolls
+  useEffect(() => {
+    if (!pos) return;
+    window.addEventListener("scroll", hide, true);
+    return () => window.removeEventListener("scroll", hide, true);
+  }, [pos]);
+
+  return (
+    <div tabIndex={0} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
+      {children}
+      {pos &&
+        createPortal(
+         <div
+  role="tooltip"
+  className="pointer-events-none fixed z-[8000] w-72 text-left"
+  style={{ top: pos.top, left: pos.left, transform: pos.above ? "translateY(-100%)" : undefined }}
+>
+  <div className="relative rounded-[14px] border border-[#e3e6ea] bg-white shadow-[0_10px_25px_rgba(0,0,0,0.12)]">
+    <div className="flex items-start gap-2.5 rounded-t-[13px] border-b border-[#e3e6ea] bg-[#e3f0ff] px-3.5 py-2.5">
+      <Info size={16} className="mt-0.5 shrink-0 text-[#24a7f8]" />
+      <h3 className="min-w-0 break-words text-sm font-semibold text-slate-700">{task.TASK_TITLE}</h3>
+    </div>
+
+    <div className="px-3.5 py-3">
+      <p className="mb-2.5 line-clamp-6 whitespace-pre-line break-words text-sm text-slate-600">
+        {task.TASK_DESCRIPTION || "No description"}
+      </p>
+      <div className="flex items-center justify-between text-xs text-gray-500">
+        <span>{priorityBadge(task.PRIORITY)} priority</span>
+        <span className="flex items-center gap-1.5">
+          <Calendar size={13} className="text-[#24a7f8]" />
+          {fmtDate(task.DEADLINE_DATE)}
+        </span>
+      </div>
+    </div>
+
+    <div
+      className={`absolute h-3 w-3 -translate-x-1/2 rotate-45 border-[#e3e6ea] ${
+        pos.above ? "-bottom-1.5 border-b border-r bg-white" : "-top-1.5 border-l border-t bg-[#e3f0ff]"
+      }`}
+      style={{ left: pos.arrow }}
+    />
+  </div>
+</div>,
+          document.body,
+        )}
+    </div>
+  );
+};
 
 const Tasks: React.FC = () => {
   const [insts, setInsts] = useState<InstitutionData[]>([]);
@@ -497,12 +561,10 @@ const Tasks: React.FC = () => {
   // ─── Add / Edit ───
 
   const handleOpenAdd = () => {
-    const nextId = tasks.reduce((max, t) => Math.max(max, t.TASK_ID), 0) + 1;
     setFormData({
       ...emptyForm(selectedinstId),
       DOMAIN_ID: filterDomainId,
       JOB_ID: filterJobId,
-      TASK_ID: nextId,
     });
     setEditingTask(null);
     setIsModalOpen(true);
@@ -546,7 +608,6 @@ const Tasks: React.FC = () => {
 
     if (!formData.DOMAIN_ID) return toast.error("Domain is required");
     if (formData.JOB_ID <= 0) return toast.error("Job is required");
-    if (formData.TASK_ID <= 0) return toast.error("Task ID is required");
     if (!formData.TASK_TITLE.trim()) return toast.error("Task title is required");
     if (!formData.DEADLINE_DATE) return toast.error("Deadline is required");
 
@@ -635,14 +696,12 @@ const Tasks: React.FC = () => {
       priority: 2,
       align: "left",
       render: (t) => (
-        <div className="max-w-[260px]">
-          <div className="font-semibold text-slate-800 truncate" title={t.TASK_TITLE}>
-            {t.TASK_TITLE}
+        <TaskTooltip task={t}>
+          <div className="max-w-[260px] cursor-pointer">
+            <div className="font-semibold text-slate-800 truncate">{t.TASK_TITLE}</div>
+            <div className="text-gray-500 truncate">{t.TASK_DESCRIPTION || "-"}</div>
           </div>
-          <div className="text-gray-500 truncate" title={t.TASK_DESCRIPTION || ""}>
-            {t.TASK_DESCRIPTION || "-"}
-          </div>
-        </div>
+        </TaskTooltip>
       ),
     },
     { label: "Priority", key: "PRIORITY", sortable: true, priority: 3, render: (t) => priorityBadge(t.PRIORITY) },
@@ -861,10 +920,12 @@ const Tasks: React.FC = () => {
                   ))}
                 </select>
               </label>
-              <label className={cls.field}>
-                <span className={cls.label}>Task ID *</span>
-                <input type="number" name="TASK_ID" min={1} value={formData.TASK_ID || ""} onChange={handleChange} className={cls.input} disabled={!!editingTask} required />
-              </label>
+              {editingTask && (
+                <label className={cls.field}>
+                  <span className={cls.label}>Task ID</span>
+                  <input value={formData.TASK_ID} className={cls.input} disabled />
+                </label>
+              )}
             </div>
 
             <label className={cls.field}>

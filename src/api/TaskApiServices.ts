@@ -11,7 +11,6 @@ export type InsertTaskRequest = {
   DIV_ID: number;
   DOMAIN_ID: number;
   JOB_ID: number;
-  TASK_ID: number;
   TASK_TITLE: string;
   TASK_DESCRIPTION?: string;
   PRIORITY?: TaskPriority; // defaults to "Medium" in the stored procedure
