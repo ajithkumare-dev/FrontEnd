@@ -484,7 +484,7 @@ const Domain: React.FC = () => {
     setConfirm({
       title: "Delete domain?",
       message: `This will deactivate "${d.domain_name}". Existing data is preserved.`,
-      confirmLabel: "Delete domain",
+      confirmLabel: "Delete",
       danger: true,
       onConfirm: () => handleDelete(d),
     });
@@ -608,7 +608,7 @@ const Domain: React.FC = () => {
                 className={cls.btnPrimary}
               >
                 <Plus size={14} className="mr-[5px]" />
-                Add Domain
+                Add 
               </button>
             </div>
           </div>
@@ -737,7 +737,7 @@ const Domain: React.FC = () => {
       {/* ── Add / edit domain modal ── */}
       {isModalOpen && (
         <Modal
-          title={editingDomain ? "Edit Domain" : "Add New Domain"}
+          title={editingDomain ? "Edit Domain" : "Add Domain"}
           dismissOnBackdrop={false}
           onClose={handleCloseModal}
         >
@@ -867,8 +867,8 @@ const Domain: React.FC = () => {
                 {saving
                   ? "Saving…"
                   : editingDomain
-                  ? "Update Domain"
-                  : "Save Domain"}
+                  ? "Update"
+                  : "Save"}
               </button>
             </div>
           </form>

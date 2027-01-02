@@ -319,7 +319,7 @@ const SelfAssignment: React.FC = () => {
     { label: "S.No", key: "serial", sortable: false, priority: 9 },
     { label: "Domain Name", key: "DOMAIN_ID", sortable: true, priority: 3, render: (a) => domainLabel(a.DOMAIN_ID) },
     { label: "Jobs Name", key: "JOB_ID", sortable: true, priority: 5, render: (a) => jobLabel(a.DOMAIN_ID, a.JOB_ID) },
-    { label: "Task ID", key: "TASK_ID", sortable: true, priority: 8 },
+    // { label: "Task ID", key: "TASK_ID", sortable: true, priority: 8 },
     {
       label: "Task", key: "TASK_TITLE", sortable: true, priority: 1, align: "left",
       render: (a) => <span className="inline-block min-w-[160px] max-w-[280px] break-words">{a.TASK_TITLE || "-"}</span>,
@@ -344,22 +344,24 @@ const SelfAssignment: React.FC = () => {
     },
     { label: "Progress", key: "progress", sortable: true, priority: 4, render: (a) => <Progress value={avgProgress(a)} /> },
     {
-      label: "Action", key: "action", sortable: false, priority: 10, align: "center",
+      label: "Actions", key: "action", sortable: false, priority: 10, align: "center",
       render: (a) => (
-        <div className="flex justify-center gap-1">
-          {/* Update / Delete affect every employee, so hide them on shared tasks */}
+        <div className="flex justify-center gap-1.5">
           {a.employees.every((e) => isMe(e.EMP_ID)) && (
             <>
-              <button type="button" className={`${cls.btnPrimary} ${cls.btnSm}`} title="Edit" aria-label="Edit" onClick={() => openEdit(a)}>
-                <Pencil size={14} />
+              <button type="button" className={`${cls.btnPrimary} ${cls.btnSm}`} onClick={() => openEdit(a)}>
+                <Pencil size={14} className="mr-[5px]" />
+                Edit
               </button>
-              <button type="button" className={`${cls.btnDanger} ${cls.btnSm}`} title="Delete" aria-label="Delete" onClick={() => setToDelete(a)}>
-                <Trash2 size={14} />
+              <button type="button" className={`${cls.btnDanger} ${cls.btnSm}`} onClick={() => setToDelete(a)}>
+                <Trash2 size={14} className="mr-[5px]" />
+                Delete
               </button>
             </>
           )}
-          <button type="button" className={`${cls.btnSecondary} ${cls.btnSm}`} title="View" aria-label="View" onClick={() => setHistory(a)}>
-            <History size={14} />
+          <button type="button" className={`${cls.btnSecondary} ${cls.btnSm}`} onClick={() => setHistory(a)}>
+            <History size={14} className="mr-[5px]" />
+            View
           </button>
         </div>
       ),
@@ -539,7 +541,7 @@ const SelfAssignment: React.FC = () => {
             <div className={`${cls.modalActions} border-t border-[#e3e6ea] pt-3`}>
               <button type="button" className={cls.btnCancel} onClick={closeForm} disabled={saving}>Cancel</button>
               <button type="submit" className={cls.btnPrimary} disabled={saving}>
-                {form.taskId !== null ? "Update Assignment" : "Save Assignment"}
+                {form.taskId !== null ? "Update" : "Save"}
               </button>
             </div>
           </form>
@@ -582,13 +584,13 @@ const SelfAssignment: React.FC = () => {
       )}
 
       {toDelete && (
-        <Modal size="sm" elevated title="Delete assignment?" onClose={() => setToDelete(null)}>
+        <Modal size="sm" elevated title="Delete self assignment?" onClose={() => setToDelete(null)}>
           <p className="mb-4 text-sm text-gray-700">
             This will permanently delete task {toDelete.TASK_ID} ("{toDelete.TASK_TITLE}").
           </p>
           <div className={cls.modalActions}>
             <button type="button" className={cls.btnCancel} onClick={() => setToDelete(null)}>Cancel</button>
-            <button type="button" className={cls.btnDangerSolid} onClick={confirmDelete}>Delete assignment</button>
+            <button type="button" className={cls.btnDangerSolid} onClick={confirmDelete}>Delete</button>
           </div>
         </Modal>
       )}

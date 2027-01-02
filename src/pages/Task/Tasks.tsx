@@ -195,8 +195,9 @@ const FilterSelect: React.FC<{
   label: string;
   value: number | string;
   onChange: (value: string) => void;
+  disabled?: boolean;
   children: React.ReactNode;
-}> = ({ label, value, onChange, children }) => (
+}> = ({ label, value, onChange, disabled, children }) => (
   <div className="flex items-center gap-2 w-full sm:w-auto h-[38px] rounded-md border border-gray-300 bg-white px-2.5 sm:pl-3 sm:pr-2">
     <span className="text-sm text-slate-700 font-semibold whitespace-nowrap shrink-0">{label}</span>
     <span className="text-gray-300 hidden sm:inline">|</span>
@@ -204,8 +205,9 @@ const FilterSelect: React.FC<{
       <select
         aria-label={label}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="appearance-none bg-transparent border-none text-sm text-slate-700 font-medium pr-6 py-0 focus:outline-none focus:ring-0 cursor-pointer w-full truncate"
+        className="appearance-none bg-transparent border-none text-sm text-slate-700 font-medium pr-6 py-0 focus:outline-none focus:ring-0 cursor-pointer w-full truncate disabled:cursor-not-allowed disabled:opacity-50"
       >
         {children}
       </select>
@@ -223,6 +225,8 @@ const Tasks: React.FC = () => {
   const [domains, setDomains] = useState<DomainItem[]>([]);
   const [tasks, setTasks] = useState<TaskResponse[]>([]);
   const [filterDomainId, setFilterDomainId] = useState(0); // 0 = all domains
+  const [filterJobId, setFilterJobId] = useState(0); // 0 = all jobs
+  const [filterJobs, setFilterJobs] = useState<JobResponse[]>([]);
   const [priorityFilter, setPriorityFilter] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -334,6 +338,19 @@ const Tasks: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedinstId, filterDomainId]);
 
+  // Job filter dropdown follows the Domain filter
+  useEffect(() => {
+    setFilterJobs([]);
+    if (!filterDomainId) return;
+    let ignore = false;
+    fetchJobs(selectedinstId, filterDomainId).then((data) => {
+      if (!ignore) setFilterJobs(data);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [selectedinstId, filterDomainId]);
+
   // Modal job dropdown follows the form's domain
   useEffect(() => {
     setModalJobs([]);
@@ -345,6 +362,7 @@ const Tasks: React.FC = () => {
     const instId = Number(value);
     setSelectedinstId(instId);
     setFilterDomainId(0);
+    setFilterJobId(0);
     setJobNames({}); // domain/job ids repeat across institutions
     sessionStorage.setItem("inst_id", String(instId));
   };
@@ -355,6 +373,7 @@ const Tasks: React.FC = () => {
     const search = tableSearch.trim().toLowerCase();
     return tasks.filter(
       (t) =>
+        (!filterJobId || t.JOB_ID === filterJobId) &&
         (!priorityFilter || t.PRIORITY === priorityFilter) &&
         (!search ||
           [
@@ -371,7 +390,7 @@ const Tasks: React.FC = () => {
             .includes(search)),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, tableSearch, priorityFilter, domains, jobNames]);
+  }, [tasks, tableSearch, filterJobId, priorityFilter, domains, jobNames]);
 
   const sortedTasks = useMemo(() => {
     const key = sortConfig.key;
@@ -413,12 +432,12 @@ const Tasks: React.FC = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [tableSearch, entriesPerPage, selectedinstId, filterDomainId, priorityFilter]);
+  }, [tableSearch, entriesPerPage, selectedinstId, filterDomainId, filterJobId, priorityFilter]);
 
   // expanded rows are tracked by index, so close them when the rows change
   useEffect(() => {
     setExpandedRows(new Set());
-  }, [tasks, tableSearch, priorityFilter, entriesPerPage, currentPage, sortConfig]);
+  }, [tasks, tableSearch, filterJobId, priorityFilter, entriesPerPage, currentPage, sortConfig]);
 
   const handleSort = (key: string) => {
     setSortConfig((prev) => ({
@@ -479,7 +498,12 @@ const Tasks: React.FC = () => {
 
   const handleOpenAdd = () => {
     const nextId = tasks.reduce((max, t) => Math.max(max, t.TASK_ID), 0) + 1;
-    setFormData({ ...emptyForm(selectedinstId), DOMAIN_ID: filterDomainId, TASK_ID: nextId });
+    setFormData({
+      ...emptyForm(selectedinstId),
+      DOMAIN_ID: filterDomainId,
+      JOB_ID: filterJobId,
+      TASK_ID: nextId,
+    });
     setEditingTask(null);
     setIsModalOpen(true);
   };
@@ -589,7 +613,7 @@ const Tasks: React.FC = () => {
     value && toDateOnly(value) < today ? "text-red-600 font-semibold" : "";
 
   const taskCols: ColumnDef<TaskResponse>[] = [
-    { label: "Task ID", key: "TASK_ID", sortable: true, priority: 1 },
+    // { label: "Task ID", key: "TASK_ID", sortable: true, priority: 1 },
     {
       label: "Domain",
       key: "DOMAIN_ID",
@@ -605,7 +629,7 @@ const Tasks: React.FC = () => {
       render: (t) => getJobName(t.DOMAIN_ID, t.JOB_ID),
     },
     {
-      label: "Title",
+      label: "Task",
       key: "TASK_TITLE",
       sortable: true,
       priority: 2,
@@ -692,12 +716,12 @@ const Tasks: React.FC = () => {
               </div>
               <button type="button" onClick={handleOpenAdd} disabled={!selectedinstId} className={cls.btnPrimary}>
                 <Plus size={14} className="mr-[5px]" />
-                Add Task
+                Add
               </button>
             </div>
           </div>
 
-          {/* ── Filters: Institution / Domain / Priority ── */}
+          {/* ── Filters: Institution / Domain / Job / Priority ── */}
           <div className="px-3 sm:px-4 pt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
             <FilterSelect label="Institution" value={selectedinstId} onChange={handleInstitutionChange}>
               <option value={0}>Select Institution</option>
@@ -705,10 +729,28 @@ const Tasks: React.FC = () => {
                 <option key={i.inst_id} value={i.inst_id}>{i.comp_name_display}</option>
               ))}
             </FilterSelect>
-            <FilterSelect label="Domain" value={filterDomainId} onChange={(v) => setFilterDomainId(Number(v))}>
+            <FilterSelect
+              label="Domain"
+              value={filterDomainId}
+              onChange={(v) => {
+                setFilterDomainId(Number(v));
+                setFilterJobId(0);
+              }}
+            >
               <option value={0}>All Domains</option>
               {domains.map((d) => (
                 <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Job"
+              value={filterJobId}
+              disabled={!filterDomainId}
+              onChange={(v) => setFilterJobId(Number(v))}
+            >
+              <option value={0}>All Jobs</option>
+              {filterJobs.map((j) => (
+                <option key={j.JOB_ID} value={j.JOB_ID}>{j.JOB_NAME}</option>
               ))}
             </FilterSelect>
             <FilterSelect label="Priority" value={priorityFilter} onChange={setPriorityFilter}>
@@ -854,7 +896,7 @@ const Tasks: React.FC = () => {
             <div className={`${cls.modalActions} border-t border-[#e3e6ea] pt-3`}>
               <button type="button" onClick={handleCloseModal} disabled={saving} className={cls.btnCancel}>Cancel</button>
               <button type="submit" disabled={saving} className={cls.btnPrimary}>
-                {saving ? "Saving…" : editingTask ? "Update Task" : "Save Task"}
+                {saving ? "Saving…" : editingTask ? "Update" : "Save"}
               </button>
             </div>
           </form>
@@ -869,7 +911,7 @@ const Tasks: React.FC = () => {
           </p>
           <div className={cls.modalActions}>
             <button className={cls.btnCancel} onClick={() => setTaskToDelete(null)}>Cancel</button>
-            <button className={cls.btnDangerSolid} onClick={() => handleDelete(taskToDelete)}>Delete task</button>
+            <button className={cls.btnDangerSolid} onClick={() => handleDelete(taskToDelete)}>Delete</button>
           </div>
         </Modal>
       )}

@@ -228,7 +228,7 @@ const DomainTaskMapping: React.FC = () => {
             )}
           </div>
           <button type="button" className={cls.btnPrimary} disabled={!instId} onClick={() => open()}>
-            <Plus size={14} className="mr-[5px]" /> Add Mapping
+            <Plus size={14} className="mr-[5px]" /> Add
           </button>
         </div>
 
@@ -354,7 +354,7 @@ const DomainTaskMapping: React.FC = () => {
             <div className={cls.modalActions}>
               <button type="button" className={cls.btnCancel} onClick={() => setForm(null)}>Cancel</button>
               <button type="submit" className={cls.btnPrimary} disabled={saving}>
-                {saving ? "Saving…" : "Save Mapping"}
+                {saving ? "Saving…" : "Save"}
               </button>
             </div>
           </form>
@@ -368,7 +368,7 @@ const DomainTaskMapping: React.FC = () => {
           </p>
           <div className={cls.modalActions}>
             <button type="button" className={cls.btnCancel} onClick={() => setRemoving(null)}>Cancel</button>
-            <button type="button" className={cls.btnDangerSolid} onClick={remove}>Delete mapping</button>
+            <button type="button" className={cls.btnDangerSolid} onClick={remove}>Delete</button>
           </div>
         </Modal>
       )}

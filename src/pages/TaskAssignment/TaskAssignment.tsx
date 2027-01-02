@@ -109,17 +109,19 @@ const FilterSelect: React.FC<{
   label: string;
   value: number | string;
   onChange: (value: string) => void;
+  disabled?: boolean;
   children: React.ReactNode;
-}> = ({ label, value, onChange, children }) => (
-  <div className="flex items-center gap-2 w-full sm:w-auto h-[38px] rounded-md border border-gray-300 bg-white px-2.5 sm:pl-3 sm:pr-2">
+}> = ({ label, value, onChange, disabled, children }) => (
+  <div className="flex items-center gap-2 w-full sm:w-auto sm:max-w-[320px] h-[38px] rounded-md border border-gray-300 bg-white px-2.5 sm:pl-3 sm:pr-2">
     <span className="text-sm text-slate-700 font-semibold whitespace-nowrap shrink-0">{label}</span>
     <span className="text-gray-300 hidden sm:inline">|</span>
     <div className="relative flex items-center flex-1 min-w-0">
       <select
         aria-label={label}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="appearance-none bg-transparent border-none text-sm text-slate-700 font-medium pr-6 py-0 focus:outline-none focus:ring-0 cursor-pointer w-full truncate"
+        className="appearance-none bg-transparent border-none text-sm text-slate-700 font-medium pr-6 py-0 focus:outline-none focus:ring-0 cursor-pointer w-full truncate disabled:cursor-not-allowed disabled:opacity-50"
       >
         {children}
       </select>
@@ -140,6 +142,8 @@ const TaskAssignment: React.FC = () => {
 
   const [domains, setDomains] = useState<DomainItem[]>([]);
   const [filterDomainId, setFilterDomainId] = useState<number | null>(null);
+  const [filterJobId, setFilterJobId] = useState<number | null>(null);
+  const [filterTaskId, setFilterTaskId] = useState<number | null>(null);
 
   const [listRows, setListRows] = useState<TaskAssignmentListResponse[]>([]);
   const [jobNames, setJobNames] = useState<Record<string, string>>({});
@@ -219,6 +223,8 @@ const TaskAssignment: React.FC = () => {
     const instId = Number(value);
     setSelectedinstId(instId);
     setFilterDomainId(null);
+    setFilterJobId(null);
+    setFilterTaskId(null);
     setJobNames({}); // domain/job ids repeat across institutions
     sessionStorage.setItem("inst_id", String(instId));
   };
@@ -348,12 +354,36 @@ const TaskAssignment: React.FC = () => {
   const jobLabel = (did: number, jid: number) =>
     jobNames[`${did}-${jid}`] ?? String(jid);
 
+  // ---------- Job / Task filters ----------
+
+  // job ids are only meaningful within a domain, and task ids within a job
+  const jobOptions = [
+    ...new Set(
+      assignments.filter((a) => a.DOMAIN_ID === filterDomainId).map((a) => a.JOB_ID),
+    ),
+  ];
+  const activeJobId =
+    filterJobId !== null && jobOptions.includes(filterJobId) ? filterJobId : null;
+
+  const taskOptions = assignments.filter(
+    (a) => a.DOMAIN_ID === filterDomainId && a.JOB_ID === activeJobId,
+  );
+  const activeTaskId =
+    filterTaskId !== null && taskOptions.some((a) => a.TASK_ID === filterTaskId)
+      ? filterTaskId
+      : null;
+
   // ---------- Search / Sort / Pagination ----------
 
   const filteredAssignments = useMemo(() => {
+    const base = assignments.filter(
+      (a) =>
+        (activeJobId === null || a.JOB_ID === activeJobId) &&
+        (activeTaskId === null || a.TASK_ID === activeTaskId),
+    );
     const s = tableSearch.trim().toLowerCase();
-    if (!s) return assignments;
-    return assignments.filter((a) =>
+    if (!s) return base;
+    return base.filter((a) =>
       [
         a.TASK_ID,
         domainLabel(a.DOMAIN_ID),
@@ -369,7 +399,7 @@ const TaskAssignment: React.FC = () => {
         .includes(s),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignments, tableSearch, domains, jobNames, staffList]);
+  }, [assignments, activeJobId, activeTaskId, tableSearch, domains, jobNames, staffList]);
 
   const sortedAssignments = useMemo(() => {
     const key = sortConfig.key;
@@ -413,12 +443,12 @@ const TaskAssignment: React.FC = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [tableSearch, entriesPerPage, selectedinstId, filterDomainId]);
+  }, [tableSearch, entriesPerPage, selectedinstId, filterDomainId, activeJobId, activeTaskId]);
 
   // expanded rows are tracked by index, so close them when the rows change
   useEffect(() => {
     setExpandedRows(new Set());
-  }, [listRows, tableSearch, entriesPerPage, currentPage, sortConfig]);
+  }, [listRows, tableSearch, entriesPerPage, currentPage, sortConfig, activeJobId, activeTaskId]);
 
   const handleSort = (key: string) => {
     setSortConfig((prev) => ({
@@ -732,7 +762,7 @@ const TaskAssignment: React.FC = () => {
     setConfirm({
       title: "Delete assignment?",
       message: `This will permanently delete task ${a.TASK_ID} ("${a.TASK_TITLE}") and all of its employees.`,
-      confirmLabel: "Delete assignment",
+      confirmLabel: "Delete",
       cancelLabel: "Cancel",
       danger: true,
       onConfirm: () => removeAssignment(a),
@@ -917,12 +947,12 @@ const TaskAssignment: React.FC = () => {
               </div>
               <button type="button" className={cls.btnPrimary} onClick={handleOpenAdd} disabled={!selectedinstId}>
                 <Plus size={14} className="mr-[5px]" />
-                Add Assignment
+                Add
               </button>
             </div>
           </div>
 
-          {/* ── Filters: Institution / Domain ── */}
+          {/* ── Filters: Institution / Domain / Job / Task ── */}
           <div className="px-3 sm:px-4 pt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
             <FilterSelect label="Institution" value={selectedinstId} onChange={handleInstitutionChange}>
               <option value={0}>Select Institution</option>
@@ -933,11 +963,40 @@ const TaskAssignment: React.FC = () => {
             <FilterSelect
               label="Domain"
               value={filterDomainId ?? ""}
-              onChange={(v) => setFilterDomainId(v === "" ? null : Number(v))}
+              onChange={(v) => {
+                setFilterDomainId(v === "" ? null : Number(v));
+                setFilterJobId(null);
+                setFilterTaskId(null);
+              }}
             >
               <option value="">All Domains</option>
               {domains.map((d) => (
                 <option key={d.domain_id} value={d.domain_id}>{d.domain_name}</option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Job"
+              value={activeJobId ?? ""}
+              disabled={filterDomainId === null}
+              onChange={(v) => {
+                setFilterJobId(v === "" ? null : Number(v));
+                setFilterTaskId(null);
+              }}
+            >
+              <option value="">All Jobs</option>
+              {jobOptions.map((jid) => (
+                <option key={jid} value={jid}>{jobLabel(filterDomainId as number, jid)}</option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Task"
+              value={activeTaskId ?? ""}
+              disabled={activeJobId === null}
+              onChange={(v) => setFilterTaskId(v === "" ? null : Number(v))}
+            >
+              <option value="">All Tasks</option>
+              {taskOptions.map((a) => (
+                <option key={a.TASK_ID} value={a.TASK_ID}>{a.TASK_TITLE}</option>
               ))}
             </FilterSelect>
           </div>
@@ -1019,7 +1078,7 @@ const TaskAssignment: React.FC = () => {
       {/* ───── Add / edit assignment modal ───── */}
       {isModalOpen && (
         <Modal
-          title={editingTaskId !== null ? "Edit Assignment" : "Add New Assignment"}
+          title={editingTaskId !== null ? "Edit Assignment" : "Add Assignment"}
           dismissOnBackdrop={false}
           onClose={requestCloseForm}
         >
@@ -1341,7 +1400,7 @@ const TaskAssignment: React.FC = () => {
                 Cancel
               </button>
               <button type="submit" className={cls.btnPrimary} disabled={saving}>
-                {saving ? "Saving..." : editingTaskId !== null ? "Update Assignment" : "Save Assignment"}
+                {saving ? "Saving..." : editingTaskId !== null ? "Update" : "Save"}
               </button>
             </div>
           </form>

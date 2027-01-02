@@ -662,7 +662,7 @@ const Job: React.FC = () => {
               {selectedDomainId !== 0 && (
                 <button type="button" onClick={handleOpenAdd} className={cls.btnPrimary}>
                   <Plus size={14} className="mr-[5px]" />
-                  Add Job
+                  Add
                 </button>
               )}
             </div>
